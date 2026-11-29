@@ -1040,7 +1040,13 @@ for (const event of ['pause', 'play', 'ratechange', 'seeking', 'seeked'] as cons
   );
 }
 
-setInterval(() => {
+const ticker = setInterval(() => {
+  // A reloaded or updated Kara cuts this copy off from it. It steps aside, so
+  // `injectPanel` puts a live one in the page instead of finding this one.
+  if (chrome.runtime?.id === undefined) {
+    retire();
+    return;
+  }
   ensure();
   look();
   refresh();
@@ -1057,7 +1063,17 @@ window.addEventListener('pagehide', () => {
 
 // Faster than the panel, because this one is load-bearing: the stems are
 // anchored to these.
-setInterval(tellMedia, MEDIA_TICK_MS);
+const mediaTicker = setInterval(tellMedia, MEDIA_TICK_MS);
+
+function retire(): void {
+  (globalThis as { __karaContent?: boolean }).__karaContent = false;
+  clearInterval(ticker);
+  clearInterval(mediaTicker);
+  if (mutedByUs && mounted !== null) {
+    mutedByUs = false;
+    mounted.video.muted = false;
+  }
+}
 // The panel lives in the popup: an open popup is sent the view, and its
 // clicks come back here to the handlers of the video being watched.
 chrome.runtime.onConnect.addListener((port) => {
