@@ -228,6 +228,15 @@ function Sources() {
   const [patterns, setPatterns] = useState('');
   const [code, setCode] = useState('');
   const [note, setNote] = useState<string | null>(null);
+  /** The rule the form is changing, or null when it adds a new one. */
+  const [editing, setEditing] = useState<string | null>(null);
+
+  function clearForm(): void {
+    setEditing(null);
+    setName('');
+    setPatterns('');
+    setCode('');
+  }
 
   const check = () => {
     userScriptsReady().then(setReady, () => {
@@ -287,11 +296,16 @@ function Sources() {
       setNote('Rules need Chrome to allow user scripts for Kara.');
       return;
     }
-    const rule: Rule = { id: newId(), name: name.trim(), matches: parsed.matches, code, enabled: true };
-    await store([...rules, rule]);
-    setName('');
-    setPatterns('');
-    setCode('');
+    const old = rules.find((each) => each.id === editing);
+    const rule: Rule = {
+      id: old?.id ?? newId(),
+      name: name.trim(),
+      matches: parsed.matches,
+      code,
+      enabled: old?.enabled ?? true,
+    };
+    await store(old === undefined ? [...rules, rule] : rules.map((each) => (each.id === old.id ? rule : each)));
+    clearForm();
     setNote(`Saved "${rule.name}".`);
   }
 
@@ -353,7 +367,27 @@ function Sources() {
                 type="button"
                 variant="outline"
                 className="min-h-11"
+                aria-label={`Edit ${rule.name}`}
                 onClick={() => {
+                  setEditing(rule.id);
+                  setName(rule.name);
+                  setPatterns(rule.matches.join('\n'));
+                  setCode(rule.code);
+                  setNote(null);
+                  document.getElementById('rule-name')?.focus();
+                }}
+              >
+                Edit
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                aria-label={`Delete ${rule.name}`}
+                onClick={() => {
+                  if (editing === rule.id) {
+                    clearForm();
+                  }
                   void store(rules.filter((each) => each.id !== rule.id));
                 }}
               >
@@ -386,7 +420,9 @@ function Sources() {
       )}
 
       <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
-        <legend className="mb-2 font-semibold">Add a rule</legend>
+        <legend className="mb-2 font-semibold">
+          {editing === null ? 'Add a rule' : `Edit "${rules.find((each) => each.id === editing)?.name ?? ''}"`}
+        </legend>
         <label htmlFor="rule-name">Name</label>
         <Input
           id="rule-name"
@@ -441,7 +477,7 @@ function Sources() {
             }}
           />
         </label>
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             className="min-h-11"
@@ -449,8 +485,21 @@ function Sources() {
               void add();
             }}
           >
-            Save rule
+            {editing === null ? 'Save rule' : 'Save changes'}
           </Button>
+          {editing === null ? null : (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => {
+                clearForm();
+                setNote(null);
+              }}
+            >
+              Cancel
+            </Button>
+          )}
         </div>
         <p role="status" className="m-0 min-h-5">
           {note ?? ''}
