@@ -6,6 +6,7 @@ import { Progress } from '@kara/ui/react/progress';
 
 import { parseLrc } from '../lyrics/lrc.ts';
 import type { LyricsConnection } from '../lyrics/session.ts';
+import { partName } from '../lyrics/singers.ts';
 import type { ScoreNote } from '../score/smf.ts';
 import { effectiveMap, partNotes, type KeptTrack, type SongScore } from '../score/store.ts';
 import { applyMap, offsetMap } from '../score/timemap.ts';
@@ -68,7 +69,7 @@ function Roll({ connection, score }: { readonly connection: LyricsConnection; re
   }, [connection, shape]);
 
   if (shape === null) {
-    return <p className="text-[12.5px] text-muted-foreground">Choose Part A or Part B to see the notes.</p>;
+    return <p className="text-[12.5px] text-muted-foreground">Choose Singer 1 or Singer 2 to see the notes.</p>;
   }
   return (
     <div
@@ -140,7 +141,7 @@ export default function ScorePanel({
   readonly onTime: () => void;
   readonly onRemove: () => void;
 }) {
-  const label = (part: 'a' | 'b'): string => (score.names === 'mf' ? (part === 'a' ? 'Male' : 'Female') : `Part ${part.toUpperCase()}`);
+  const label = (part: 'a' | 'b'): string => partName(part === 'a' ? 'A' : 'B', score.names);
   const lead = partNotes(score, 'a').length > 0 ? partNotes(score, 'a') : partNotes(score, 'b');
   const plain = text.trim() !== '' && parseLrc(text) === null;
 
@@ -170,7 +171,7 @@ export default function ScorePanel({
 
   const why =
     lead.length === 0
-      ? 'Choose a track for Part A or Part B first.'
+      ? 'Choose a track for Singer 1 or Singer 2 first.'
       : !plain
         ? text.trim() === ''
           ? 'Paste the lyrics, as plain lines, to time them from the score.'

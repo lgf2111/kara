@@ -98,7 +98,7 @@ describe('lyric lines matched to phrases by size', () => {
     expect(groupPhrases(b)).toHaveLength(21);
     const timing = timeFromScore(made.text, { a, b }, (seconds) => seconds, 'mf');
     const lines = timing?.lyrics.lines ?? [];
-    expect(timing?.report).toContain('Male: 31 lines over 25 phrases. Female: 20 lines over 21 phrases.');
+    expect(timing?.report).toContain('Singer 1: 31 lines over 25 phrases. Singer 2: 20 lines over 21 phrases.');
     expect(lines).toHaveLength(31);
     lines.forEach((line, at) => {
       expect(line.start).toBeCloseTo(made.starts[at] ?? -1, 2);

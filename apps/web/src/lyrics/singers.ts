@@ -55,12 +55,13 @@ export function namesFor(text: string): PartNames {
     : 'ab';
 }
 
-/** The words for a part on screen. */
-export function partName(singer: Singer, names: PartNames): string {
+/** The words for a part on screen: numbered, since a score's track names can be wrong about who sings. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept so callers need not change if named parts return
+export function partName(singer: Singer, _names: PartNames): string {
   if (singer === 'both') {
     return 'Both';
   }
-  return names === 'mf' ? (singer === 'A' ? 'Male' : 'Female') : `Part ${singer}`;
+  return singer === 'A' ? 'Singer 1' : 'Singer 2';
 }
 
 /** The next singer in a tap-cycle: none, then A, B, both, and round. */

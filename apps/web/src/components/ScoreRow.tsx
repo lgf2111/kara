@@ -7,6 +7,7 @@ import { Progress } from '@kara/ui/react/progress';
 import type { ReadySong } from '../../../extension/src/studio/core.ts';
 import { parseLrc } from '../lyrics/lrc.ts';
 import type { LyricsConnection } from '../lyrics/session.ts';
+import { partName } from '../lyrics/singers.ts';
 import type { SongLyrics, TimingMethod } from '../lyrics/timeline.ts';
 import { adjustNeeded, autoStep, POOR_FIT_SENTENCE } from '../score/auto.ts';
 import { partNotes, type SongScore } from '../score/store.ts';
@@ -26,7 +27,7 @@ const leadOf = (score: SongScore): number | null => (partNotes(score, 'a').lengt
 
 /** The parts in play, as the card names them: "Male and Female". */
 function partsLabel(score: SongScore): string {
-  const name = (part: 'a' | 'b'): string => (score.names === 'mf' ? (part === 'a' ? 'Male' : 'Female') : `Part ${part.toUpperCase()}`);
+  const name = (part: 'a' | 'b'): string => partName(part === 'a' ? 'A' : 'B', score.names);
   const have = (['a', 'b'] as const).filter((part) => partNotes(score, part).length > 0);
   return have.map(name).join(' and ');
 }

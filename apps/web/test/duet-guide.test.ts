@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { duetGuide, duetMixFor } from '../src/score/duet-guide.ts';
+import { duetGuide, duetMixFor, duetStatusText } from '../src/score/duet-guide.ts';
 import type { SongScore } from '../src/score/store.ts';
+import { IDLE_DUET } from '../../extension/src/audio/duet.ts';
 
 // An invented two-part score: part A low, part B high, then both together.
 const SCORE: SongScore = {
@@ -38,5 +39,13 @@ describe('duet guide', () => {
     expect(duetMixFor({ mine: 'A', other: 'quieter' })).toEqual({ levels: [1, 0.25], muted: [true, false], soloed: [false, false] });
     expect(duetMixFor({ mine: 'B', other: 'off' })).toEqual({ levels: [0, 1], muted: [false, true], soloed: [false, false] });
     expect(duetMixFor({ mine: null, other: 'on' }).muted).toEqual([false, false]);
+  });
+
+  it('shows the helper’s running count while it works, and the plain line otherwise', () => {
+    const working = { ...IDLE_DUET, state: 'preparing' as const, detail: 'Splitting the two voices' };
+    expect(duetStatusText({ ...working, progress: { phase: 'separating', done: 7, total: 23 } })).toBe('Splitting the two voices: 7 of 23');
+    expect(duetStatusText({ ...working, progress: { phase: 'starting', done: 0, total: 0 } })).toBe('Splitting the two voices');
+    expect(duetStatusText({ ...working, state: 'error', detail: 'the helper stopped', progress: { phase: 'mapping', done: 3, total: 9 } })).toBe('the helper stopped');
+    expect(duetStatusText(undefined)).toBe('');
   });
 });

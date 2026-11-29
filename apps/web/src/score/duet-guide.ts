@@ -5,7 +5,7 @@
  */
 
 import type { DuetGuideNote } from '../../../extension/src/audio/duet-client.ts';
-import type { DuetMix } from '../../../extension/src/audio/duet.ts';
+import type { DuetMix, DuetStatus } from '../../../extension/src/audio/duet.ts';
 import { QUIETER, type DuetChoice } from '../lyrics/singers.ts';
 import { buildTrack } from '../practice/scoring.ts';
 import { effectiveMap, partNotes, type SongScore } from './store.ts';
@@ -37,4 +37,13 @@ export function duetMixFor(choice: DuetChoice): DuetMix {
     muted: [choice.mine === 'A', choice.mine === 'B'],
     soloed: [false, false],
   };
+}
+
+/** The helper's line, with its running count while it works ("Mapping who sings when: 40 of 256"). */
+export function duetStatusText(duet: DuetStatus | undefined): string {
+  const detail = duet?.detail ?? '';
+  const progress = duet?.state === 'preparing' ? duet.progress : null;
+  return progress !== null && progress.total > 1 && detail !== ''
+    ? `${detail}: ${Math.min(progress.done, progress.total)} of ${progress.total}`
+    : detail;
 }

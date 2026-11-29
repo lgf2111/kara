@@ -1300,7 +1300,22 @@ export function LyricsCard({ lyrics: connecting }: { readonly lyrics: Promise<Ly
         adjustRequest={adjustRequest}
       />
       {connection !== null && scoreState.score !== null ? (
-        <DuetSplit connection={connection} score={scoreState.score} choice={choice} />
+        <DuetSplit
+          connection={connection}
+          score={scoreState.score}
+          choice={choice}
+          onChoice={
+            duet
+              ? null
+              : (next) => {
+                  if (lyrics === null) {
+                    setLooseChoice(next);
+                  } else {
+                    change(setDuet(lyrics, next));
+                  }
+                }
+          }
+        />
       ) : null}
 
       <p role="status" aria-live="polite" className="text-[13px] leading-5 text-foreground empty:hidden">

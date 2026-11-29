@@ -294,7 +294,7 @@ describe('timeFromScore', () => {
     ]);
     expect(lines.map((line) => Math.round(line.start))).toEqual([10, 15, 19, 30, 35]);
     expect(timing?.lyrics.method).toBe('score');
-    expect(timing?.report).toBe('Part A: 3 lines over 3 phrases. Part B: 2 lines over 2 phrases. Every line has a phrase of its own.');
+    expect(timing?.report).toBe('Singer 1: 3 lines over 3 phrases. Singer 2: 2 lines over 2 phrases. Every line has a phrase of its own.');
   });
 
   it('puts unmarked lines on the lead part, says so, and has no singers with one part', () => {
@@ -306,10 +306,10 @@ describe('timeFromScore', () => {
     expect(one?.report).toBe('2 lines over 2 phrases. Every line has a phrase of its own.');
   });
 
-  it('reports a mismatch plainly and names the parts Male and Female', () => {
+  it('reports a mismatch plainly and names the parts Singer 1 and Singer 2', () => {
     const timing = timeFromScore('one\ntwo\nthree\nfour\nfive\nF: six', { a, b }, (seconds) => seconds, 'mf');
-    expect(timing?.report).toContain('Male: 5 lines over 3 phrases');
-    expect(timing?.report).toContain('Female: 1 line over 2 phrases');
+    expect(timing?.report).toContain('Singer 1: 5 lines over 3 phrases');
+    expect(timing?.report).toContain('Singer 2: 1 line over 2 phrases');
     expect(timing?.report).toContain('split and merged');
     expect(timing?.lyrics.names).toBe('mf');
     expect(timeFromScore('', { a, b }, (seconds) => seconds)).toBeNull();

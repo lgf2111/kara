@@ -199,7 +199,7 @@ describe('timeFromScore gives the lines their characters', () => {
     expect(lines[0]?.words?.map((word) => [word.text.trim(), word.start])).toEqual([['甲', 0], ['乙', 1], ['(丙)', 2.5], ['丁', 3]]);
     expect(lines[1]?.words?.map((word) => word.start)).toEqual([10, 11, 12.5, 13]);
     expect(lines[0]?.start).toBe(0);
-    expect(timing?.report).toContain('Part B: 2 lines over 2 phrases');
+    expect(timing?.report).toContain('Singer 2: 2 lines over 2 phrases');
   });
 
   it('says when the counts of lines and phrases disagree badly', () => {

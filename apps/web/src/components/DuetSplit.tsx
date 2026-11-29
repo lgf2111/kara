@@ -5,9 +5,9 @@ import { Input } from '@kara/ui/react/input';
 import { Label } from '@kara/ui/react/label';
 
 import { DEFAULT_DUET_CONFIG, DUET_CONFIG_KEY, normaliseDuetConfig, type DuetStatus } from '../../../extension/src/audio/duet.ts';
-import type { DuetChoice } from '../lyrics/singers.ts';
+import { partName, type DuetChoice } from '../lyrics/singers.ts';
 import type { LyricsConnection } from '../lyrics/session.ts';
-import { duetGuide, duetMixFor } from '../score/duet-guide.ts';
+import { duetGuide, duetMixFor, duetStatusText } from '../score/duet-guide.ts';
 import type { SongScore } from '../score/store.ts';
 
 function savedToken(): string {
@@ -35,10 +35,13 @@ export function DuetSplit({
   connection,
   score,
   choice,
+  onChoice,
 }: {
   readonly connection: LyricsConnection;
   readonly score: SongScore;
   readonly choice: DuetChoice;
+  /** Set when the lyrics show no part picker of their own, so it is shown here. */
+  readonly onChoice: ((next: DuetChoice) => void) | null;
 }) {
   const id = useId();
   const [token, setToken] = useState(savedToken);
@@ -101,8 +104,29 @@ export function DuetSplit({
           Split the voices
         </Button>
       </div>
+      {ready && onChoice !== null ? (
+        <div role="group" aria-label="My part" className="flex flex-col gap-1">
+          <p className="text-[12.5px] font-medium text-muted-foreground">My part</p>
+          <div className="grid grid-cols-3 gap-2">
+            {([null, 'A', 'B'] as const).map((part) => (
+              <Button
+                key={part ?? 'none'}
+                type="button"
+                variant={choice.mine === part ? 'secondary' : 'outline'}
+                className="h-11 px-2"
+                aria-pressed={choice.mine === part}
+                onClick={() => {
+                  onChoice({ ...choice, mine: part });
+                }}
+              >
+                {part === null ? 'None' : partName(part, score.names)}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <p role="status" aria-live="polite" className="text-[13px] leading-5 text-foreground empty:hidden">
-        {ready && choice.mine === null ? 'Choose your part above to silence it.' : (duet?.detail ?? '')}
+        {ready && choice.mine === null ? 'Choose your part to silence it.' : duetStatusText(duet)}
       </p>
     </div>
   );

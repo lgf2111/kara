@@ -789,9 +789,9 @@ describe('singer prefixes', () => {
     expect(namesFor(DUET)).toBe('mf');
     expect(namesFor('A: one\nB: two')).toBe('ab');
     expect(namesFor('[00:01.00]<00:01.00>F: one')).toBe('mf');
-    expect(partName('A', 'mf')).toBe('Male');
-    expect(partName('B', 'mf')).toBe('Female');
-    expect(partName('A', 'ab')).toBe('Part A');
+    expect(partName('A', 'mf')).toBe('Singer 1');
+    expect(partName('B', 'mf')).toBe('Singer 2');
+    expect(partName('A', 'ab')).toBe('Singer 1');
     expect(partName('both', 'ab')).toBe('Both');
   });
 

@@ -8,7 +8,7 @@
  */
 
 import { bracketGroups } from '../lyrics/segments.ts';
-import { namesFor, type PartNames, type Singer } from '../lyrics/singers.ts';
+import { namesFor, partName, type PartNames, type Singer } from '../lyrics/singers.ts';
 import { MAX_WORDS } from '../lyrics/store.ts';
 import type { SongLyrics, TimedLine, TimedWord } from '../lyrics/timeline.ts';
 import { singUnits, spreadUnits } from './chars.ts';
@@ -194,7 +194,7 @@ export function timeFromScore(
     items[part].forEach((item, at) => {
       covered.set(`${part}${String(item.line)}:${String(item.group)}`, notes.slice(covers[at]?.from ?? 0, covers[at]?.to ?? 1));
     });
-    const label = two ? `${names === 'mf' ? (part === 'A' ? 'Male' : 'Female') : `Part ${part}`}: ` : '';
+    const label = two ? `${partName(part, names)}: ` : '';
     uneven ||= items[part].length !== phrases.length;
     off ||= countsDisagree(items[part].length, phrases.length);
     summary.push(`${label}${count(items[part].length, 'line', 'lines')} over ${count(phrases.length, 'phrase', 'phrases')}`);
