@@ -19,7 +19,20 @@ routed from the untouched vocal stem, simultaneous lines use the separated
 streams, and the map is anchored by two clean solo lines. The panel can replace
 or add anchors when a song uses an unexpected register.
 
-## Setup
+## Quick start
+
+On a Mac with [uv](https://docs.astral.sh/uv/) (`brew install uv`):
+
+```bash
+cd tools/duet-helper
+./start.sh
+```
+
+The first run installs everything (a few minutes); later runs start at once.
+It prints a token: paste it into **Helper token** on the Kara page and press
+**Split the voices**. Leave the window open while you sing.
+
+## Setup by hand
 
 ```bash
 cd tools/duet-helper
@@ -84,7 +97,7 @@ python bridge.py
 The bridge prints:
 
 ```text
-Kara duet bridge on http://127.0.0.1:8765
+Kara duet bridge on http://127.0.0.1:47651
 token: ...
 ```
 
@@ -96,7 +109,7 @@ Options:
 
 ```text
 --host 127.0.0.1
---port 8765
+--port 47651
 --unmixx .vendor/unmixx
 --token <fixed token>
 --jobs-dir ~/.kara-duet/jobs

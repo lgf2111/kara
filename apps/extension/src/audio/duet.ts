@@ -56,7 +56,7 @@ export interface DuetStatus {
 }
 
 export const DUET_CONFIG_KEY = 'kara.duet';
-export const DEFAULT_DUET_URL = 'http://127.0.0.1:8765';
+export const DEFAULT_DUET_URL = 'http://127.0.0.1:47651';
 
 export interface DuetConfig {
   readonly url: string;

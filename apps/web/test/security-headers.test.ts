@@ -39,8 +39,8 @@ describe('production headers', () => {
     expect(policy).toContain("default-src 'self'");
     // blob: reads the person's own file back from this tab's memory; it is not
     // a place anything can be sent.
-    // 127.0.0.1:8765 is the duet helper on this same computer: loopback only.
-    expect(policy).toContain("connect-src 'self' blob: http://127.0.0.1:8765;");
+    // 127.0.0.1:47651 is the duet helper on this same computer: loopback only.
+    expect(policy).toContain("connect-src 'self' blob: http://127.0.0.1:47651;");
     expect(policy).toContain("object-src 'none'");
     expect(policy).not.toContain('*');
   });

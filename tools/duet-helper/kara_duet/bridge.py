@@ -5,7 +5,7 @@ service. This process owns one helper job at a time, reports progress, and
 serves the two rendered WAVs. It binds to loopback only and requires a token
 generated on first run.
 
-    python bridge.py --port 8765
+    python bridge.py --port 47651
 
 The token is printed once and stored in ~/.kara-duet/token. Paste it into the
 extension's popup under "Duet helper".
@@ -462,7 +462,7 @@ class BridgeServer(ThreadingHTTPServer):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Local bridge for the Kara duet helper.")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=47651)
     parser.add_argument(
         "--unmixx",
         type=Path,

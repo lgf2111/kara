@@ -288,7 +288,7 @@ export function BetaSections() {
             aria-label="Duet helper URL"
             value={duet.url}
             spellCheck={false}
-            placeholder="http://127.0.0.1:8765"
+            placeholder="http://127.0.0.1:47651"
             className="h-10 min-w-0 flex-1 text-[12px]"
             onChange={(event) => {
               setDuet({ ...duet, url: event.target.value });
