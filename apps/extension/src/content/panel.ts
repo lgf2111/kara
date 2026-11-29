@@ -432,7 +432,8 @@ export function mountPanel(
   stop.setAttribute('aria-label', 'Stop');
   stop.title = 'Stop karaoke';
 
-  top.append(brand, badge, stop);
+  // The popup has its own wordmark above the card, so the card's would be a second one.
+  top.append(...(variant === 'popup' ? [] : [brand]), badge, stop);
 
   /* ------------------------------------------------------------- vocal switch */
 
