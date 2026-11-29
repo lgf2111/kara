@@ -24,6 +24,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--overlap-seconds", type=float, default=DEFAULT_OVERLAP_SECONDS)
     parser.add_argument("--anchors", default=None, help="JSON list or path to a JSON list")
     parser.add_argument("--reuse", action="store_true", help="re-render from saved chunks")
+    parser.add_argument(
+        "--guide", type=Path, default=None, help="JSON file of score notes for the two voices"
+    )
     args = parser.parse_args(argv)
 
     if args.reuse:
@@ -45,6 +48,7 @@ def main(argv: list[str] | None = None) -> None:
             args.overlap_seconds,
             args.anchors,
             args.reuse,
+            args.guide.read_text() if args.guide is not None else None,
         )
     except Exception as cause:  # noqa: BLE001 - the CLI reports the reason
         print(json.dumps({"stage": "error", "reason": str(cause)}), flush=True)

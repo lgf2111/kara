@@ -168,6 +168,27 @@ python helper.py --reuse --output-dir ./out --anchors anchors.json
 
 The bridge uses the same path for the panel's **Fix line** button.
 
+Re-render with a score instead, when the song has a score with two vocal parts
+already aligned to the recording:
+
+```bash
+python helper.py --reuse --output-dir ./out --guide guide.json
+```
+
+`guide.json` lists every note of both parts in song seconds:
+
+```json
+[
+  { "voice": 1, "start": 43.9, "end": 44.4, "midi": 57 },
+  { "voice": 2, "start": 43.9, "end": 44.4, "midi": 64 }
+]
+```
+
+The score then decides the map: a line only one part sings is that voice's
+solo, a line both parts sing is split by matching each stream's pitch to the
+parts within each model chunk, and sung audio with no note is kept in both
+voices. The bridge takes the same list at `POST /v1/jobs/{id}/guide`.
+
 ## How the voice map works
 
 1. UNMIXX runs on 13-second chunks with a one-second overlap and saves both raw

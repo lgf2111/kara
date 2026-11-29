@@ -273,6 +273,33 @@ class Bridge:
         if not self._start_process(job, command, "calibrating"):
             raise RuntimeError("the helper is busy")
 
+    def guide(self, job: Job, body: bytes) -> None:
+        """Redraw the map from a score: who sings when, and at what pitch."""
+        if not (job.directory / "map.json").is_file():
+            raise RuntimeError("the voice map is not ready yet")
+        try:
+            notes = json.loads(body.decode("utf-8"))
+        except json.JSONDecodeError as cause:
+            raise ValueError("the score is not JSON") from cause
+        # The helper checks every note; here only the shape is checked.
+        if not isinstance(notes, list) or not notes:
+            raise ValueError("the score has no notes")
+        guide_path = job.directory / "guide.json"
+        guide_path.write_bytes(body)
+        command = [
+            sys.executable,
+            str(self.helper),
+            "--reuse",
+            "--output-dir",
+            str(job.directory),
+            "--guide",
+            str(guide_path),
+            "--unmixx",
+            str(self.unmixx),
+        ]
+        if not self._start_process(job, command, "guiding"):
+            raise RuntimeError("the helper is busy")
+
     def find(self, job_id: str) -> Job | None:
         with self.lock:
             return self.jobs.get(job_id)
@@ -401,6 +428,18 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("voice and a positive time range are required")
                 self.server.bridge.anchor(job, voice, start, end)
             except (ValueError, json.JSONDecodeError, RuntimeError) as cause:
+                self._json(HTTPStatus.BAD_REQUEST, {"error": str(cause)})
+                return
+            self._json(HTTPStatus.ACCEPTED, job.snapshot())
+            return
+        if len(parts) >= 4 and parts[0] == "v1" and parts[1] == "jobs" and parts[3] == "guide":
+            job = self.server.bridge.find(parts[2])
+            if job is None:
+                self._json(HTTPStatus.NOT_FOUND, {"error": "no such job"})
+                return
+            try:
+                self.server.bridge.guide(job, self._body())
+            except (ValueError, UnicodeDecodeError, RuntimeError) as cause:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": str(cause)})
                 return
             self._json(HTTPStatus.ACCEPTED, job.snapshot())

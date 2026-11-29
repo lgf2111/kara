@@ -17,7 +17,7 @@ import torch
 import torch.nn.functional as F
 import torchaudio
 
-from . import voicemap
+from . import guide, voicemap
 from .anchors import parse_anchors, validate_anchor
 from .config import MODEL_SAMPLE_RATE, OUTPUT_SAMPLE_RATE
 from .embeddings import Embedder
@@ -124,6 +124,7 @@ def run(
     overlap_seconds: float,
     anchors_raw: str | None,
     reuse: bool,
+    guide_raw: str | None = None,
 ) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     device = choose_device(device_name)
@@ -182,6 +183,35 @@ def run(
                 [{"time": row.time, "rms": list(row.rms), "f0": list(row.f0)} for row in windows]
             )
         )
+    notes = guide.parse_guide(guide_raw)
+    if notes:
+        segments = guide.guided_segments(
+            notes, windows, len(vocal24) / MODEL_SAMPLE_RATE, _chunk_spans(meta)
+        )
+        anchors = []
+    else:
+        segments, anchors = _calibrated(windows, vocal44, vocal24, streams, anchors_raw)
+    voice1, voice2 = voicemap.render(segments, vocal24, MODEL_SAMPLE_RATE, streams)
+    _save(output_dir, segments, anchors, vocal44, voice1, voice2)
+
+
+def _chunk_spans(meta: dict) -> list[tuple[float, float]]:
+    return [
+        (
+            record["start"] / MODEL_SAMPLE_RATE,
+            (record["start"] + record["valid"]) / MODEL_SAMPLE_RATE,
+        )
+        for record in meta["chunks"]
+    ]
+
+
+def _calibrated(
+    windows: list[voicemap.Window],
+    vocal44: np.ndarray,
+    vocal24: np.ndarray,
+    streams: tuple[np.ndarray, np.ndarray],
+    anchors_raw: str | None,
+) -> tuple[list[voicemap.Segment], list[voicemap.Anchor]]:
     edges = voicemap.vocal_phrase_edges(vocal44, OUTPUT_SAMPLE_RATE)
     segments = voicemap.build_segments(windows, edges)
 
@@ -214,7 +244,17 @@ def run(
         streams,
         windows,
     )
-    voice1, voice2 = voicemap.render(segments, vocal24, MODEL_SAMPLE_RATE, streams)
+    return segments, anchors
+
+
+def _save(
+    output_dir: Path,
+    segments: list[voicemap.Segment],
+    anchors: list[voicemap.Anchor],
+    vocal44: np.ndarray,
+    voice1: np.ndarray,
+    voice2: np.ndarray,
+) -> None:
     voicemap.save_wav(output_dir / "voice1.wav", voice1, OUTPUT_SAMPLE_RATE)
     voicemap.save_wav(output_dir / "voice2.wav", voice2, OUTPUT_SAMPLE_RATE)
 
