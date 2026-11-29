@@ -20,7 +20,7 @@ export interface PlayerParts {
 function biggestVideo(): HTMLVideoElement | null {
   let best: HTMLVideoElement | null = null;
   let bestArea = 0;
-  for (const video of document.querySelectorAll('video')) {
+  for (const video of document.querySelectorAll("video")) {
     const box = video.getBoundingClientRect();
     if (box.width < BIG_ENOUGH.width || box.height < BIG_ENOUGH.height) {
       continue;
@@ -37,8 +37,25 @@ function biggestVideo(): HTMLVideoElement | null {
 /** The video to follow and the element to draw over, or null. Cheap; call again freely. */
 export function findPlayer(): PlayerParts | null {
   const video = biggestVideo();
-  const around = video?.parentElement ?? null;
+  const around = video === null ? null : playerAround(video);
   return video === null || around === null ? null : { player: around, video };
+}
+
+/**
+ * The nearest ancestor as tall as the video. A page may wrap its video in a
+ * box of no height (the video positioned inside it), and a panel hung there
+ * would sit above the picture, cut off.
+ */
+export function playerAround(video: HTMLElement): HTMLElement | null {
+  const height = video.getBoundingClientRect().height;
+  let around = video.parentElement;
+  while (
+    around?.parentElement &&
+    around.getBoundingClientRect().height < height - 1
+  ) {
+    around = around.parentElement;
+  }
+  return around;
 }
 
 /** The song as the page names it, for a saved score and its card. */
@@ -48,18 +65,18 @@ export interface PageSong {
 }
 
 export function pageSong(): PageSong | null {
-  const title = document.title.replace(/\s+/gu, ' ').trim();
-  return title === '' ? null : { title, artist: null };
+  const title = document.title.replace(/\s+/gu, " ").trim();
+  return title === "" ? null : { title, artist: null };
 }
 
 /** The page key: the address without its fragment, which names the same page. */
 export function pageKey(href: string): string | null {
   try {
     const url = new URL(href);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
       return null;
     }
-    url.hash = '';
+    url.hash = "";
     return url.href;
   } catch {
     return null;
@@ -70,10 +87,16 @@ export function pageKey(href: string): string | null {
  * The page's own audio, when the video plays a plain address Kara can read
  * itself: http(s) only (no `blob:` streams), no DRM, and not live.
  */
-export function pageMedia(video: HTMLVideoElement): { url: string; mimeType: string } | null {
+export function pageMedia(
+  video: HTMLVideoElement,
+): { url: string; mimeType: string } | null {
   const url = video.currentSrc;
-  if (!/^https?:\/\//iu.test(url) || video.mediaKeys !== null || !Number.isFinite(video.duration)) {
+  if (
+    !/^https?:\/\//iu.test(url) ||
+    video.mediaKeys !== null ||
+    !Number.isFinite(video.duration)
+  ) {
     return null;
   }
-  return { url, mimeType: 'audio/*' };
+  return { url, mimeType: "audio/*" };
 }
