@@ -1,27 +1,27 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ChevronRight, Monitor, TriangleAlert } from 'lucide-react';
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ChevronRight, Monitor, TriangleAlert } from "lucide-react";
 
-import { Alert, AlertDescription, AlertTitle } from '@kara/ui/react/alert';
-import { Badge } from '@kara/ui/react/badge';
-import { Button } from '@kara/ui/react/button';
-import { ButtonGroup, ButtonGroupText } from '@kara/ui/react/button-group';
-import { Label } from '@kara/ui/react/label';
-import { Progress } from '@kara/ui/react/progress';
-import { Separator } from '@kara/ui/react/separator';
-import { Skeleton } from '@kara/ui/react/skeleton';
-import { Switch } from '@kara/ui/react/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@kara/ui/react/tabs';
-import { ThemeToggle } from '@kara/ui/react/theme-toggle';
+import { Alert, AlertDescription, AlertTitle } from "@kara/ui/react/alert";
+import { Badge } from "@kara/ui/react/badge";
+import { Button } from "@kara/ui/react/button";
+import { ButtonGroup, ButtonGroupText } from "@kara/ui/react/button-group";
+import { Label } from "@kara/ui/react/label";
+import { Progress } from "@kara/ui/react/progress";
+import { Separator } from "@kara/ui/react/separator";
+import { Skeleton } from "@kara/ui/react/skeleton";
+import { Switch } from "@kara/ui/react/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@kara/ui/react/tabs";
+import { ThemeToggle } from "@kara/ui/react/theme-toggle";
 
-import { STABLE } from '../features.ts';
+import { STABLE } from "../features.ts";
 import {
   STUDIO_URL,
   type PopupController,
   type PopupUiState,
-} from '../popup.ts';
-import { ORIGINAL_TRACK, ORIGINAL_TRACK_HINT } from '../content/panel-view.ts';
-import { BetaSections } from './BetaSections.tsx';
-import { OTHER_PLATFORMS_NOTE, type PopupView } from './popup-view.ts';
+} from "../popup.ts";
+import { ORIGINAL_TRACK, ORIGINAL_TRACK_HINT } from "../content/panel-view.ts";
+import { BetaSections } from "./BetaSections.tsx";
+import { OTHER_PLATFORMS_NOTE, type PopupView } from "./popup-view.ts";
 
 /**
  * The popup's whole visible surface. It reads one snapshot from the data layer
@@ -57,7 +57,9 @@ function Wordmark() {
           />
         ))}
       </svg>
-      <span className="text-[18px] leading-none font-bold tracking-[-0.02em]">Kara</span>
+      <span className="text-[18px] leading-none font-bold tracking-[-0.02em]">
+        Kara
+      </span>
     </span>
   );
 }
@@ -67,8 +69,8 @@ function stateBadge(view: PopupView) {
     return null;
   }
   return (
-    <Badge variant={view.state === 'error' ? 'destructive' : 'outline'}>
-      {view.badge === 'Live' ? (
+    <Badge variant={view.state === "error" ? "destructive" : "outline"}>
+      {view.badge === "Live" ? (
         <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
       ) : null}
       {view.badge}
@@ -97,12 +99,15 @@ function StudioRow({
         }}
         className={
           promoted
-            ? 'flex h-12 items-center gap-2 rounded-lg bg-accent px-3 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/55'
-            : 'flex h-12 items-center gap-2 text-[12.5px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/55'
+            ? "flex h-12 items-center gap-2 rounded-lg bg-accent px-3 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/55"
+            : "flex h-12 items-center gap-2 text-[12.5px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/55"
         }
       >
         <span className="flex-1">Open Kara Studio</span>
-        <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 text-muted-foreground"
+        />
       </a>
       {promoted ? (
         <p className="px-3 pt-2 pb-1 text-[11.5px] leading-4 text-muted-foreground">
@@ -113,17 +118,25 @@ function StudioRow({
   );
 }
 
-function StatusBlock({ state, view }: { state: PopupUiState; view: PopupView | null }) {
+function StatusBlock({
+  state,
+  view,
+}: {
+  state: PopupUiState;
+  view: PopupView | null;
+}) {
   if (view === null) {
     return (
       <section role="status" aria-live="polite" className="flex flex-col gap-2">
-        <h2 className="text-[18px] leading-tight font-semibold">Checking this tab…</h2>
+        <h2 className="text-[18px] leading-tight font-semibold">
+          Checking this tab…
+        </h2>
         <Skeleton className="h-3 w-4/5" />
       </section>
     );
   }
 
-  if (view.state === 'error') {
+  if (view.state === "error") {
     return (
       <section role="status" aria-live="polite">
         <Alert variant="destructive">
@@ -145,7 +158,7 @@ function StatusBlock({ state, view }: { state: PopupUiState; view: PopupView | n
     );
   }
 
-  if (view.state === 'unsupported') {
+  if (view.state === "unsupported") {
     return (
       <section role="status" aria-live="polite">
         <Alert>
@@ -165,10 +178,10 @@ function StatusBlock({ state, view }: { state: PopupUiState; view: PopupView | n
     );
   }
 
-  const notVideo = view.state === 'idle' && view.pageKind === 'other';
-  const headline = notVideo ? 'Open a video page to start' : view.headline;
+  const notVideo = view.state === "idle" && view.pageKind === "other";
+  const headline = notVideo ? "Open a video page to start" : view.headline;
   const detail = notVideo
-    ? 'Kara takes the vocal out of a video you are watching.'
+    ? "Kara takes the vocal out of a video you are watching."
     : (state.failure ?? view.detail);
 
   return (
@@ -178,7 +191,9 @@ function StatusBlock({ state, view }: { state: PopupUiState; view: PopupView | n
         {stateBadge(view)}
       </div>
       {detail === null ? null : (
-        <p className="text-[12.5px] leading-snug text-muted-foreground">{detail}</p>
+        <p className="text-[12.5px] leading-snug text-muted-foreground">
+          {detail}
+        </p>
       )}
       {view.progress === null ? null : (
         <Progress
@@ -265,7 +280,7 @@ function CacheRow({
   return (
     <div className="flex h-12 items-center gap-1">
       <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">
-        {cache?.savedLabel ?? 'Saved songs…'}
+        {cache?.savedLabel ?? "Saved songs…"}
       </span>
       {confirming ? (
         <>
@@ -279,7 +294,7 @@ function CacheRow({
               controller.clearCache();
             }}
           >
-            {cache?.confirmLabel ?? 'Clear?'}
+            {cache?.confirmLabel ?? "Clear?"}
           </Button>
           <Button
             type="button"
@@ -317,10 +332,14 @@ function Diagnostics({ view }: { view: PopupView }) {
     return null;
   }
   return (
-    <Tabs defaultValue={groups[0]?.title ?? 'Session'}>
+    <Tabs defaultValue={groups[0]?.title ?? "Session"}>
       <TabsList aria-label="Diagnostics" className="h-12 w-full">
         {groups.map((group) => (
-          <TabsTrigger key={group.title} value={group.title} className="h-10 text-[11.5px]">
+          <TabsTrigger
+            key={group.title}
+            value={group.title}
+            className="h-10 text-[11.5px]"
+          >
             {group.title}
           </TabsTrigger>
         ))}
@@ -333,16 +352,18 @@ function Diagnostics({ view }: { view: PopupView }) {
                 key={`${group.title}-${row.label}`}
                 className={
                   row.wide === true
-                    ? 'col-span-2 flex justify-between gap-2'
-                    : 'flex min-w-0 justify-between gap-2'
+                    ? "col-span-2 flex justify-between gap-2"
+                    : "flex min-w-0 justify-between gap-2"
                 }
               >
-                <dt className="text-[11px] text-muted-foreground">{row.label}</dt>
+                <dt className="text-[11px] text-muted-foreground">
+                  {row.label}
+                </dt>
                 <dd
                   className={
                     row.wide === true
-                      ? 'min-w-0 text-left text-[11px] break-words'
-                      : 'min-w-0 truncate text-right text-[11px] tabular-nums'
+                      ? "min-w-0 text-left text-[11px] break-words"
+                      : "min-w-0 truncate text-right text-[11px] tabular-nums"
                   }
                 >
                   {row.value}
@@ -382,14 +403,21 @@ function Advanced({
   controller: PopupController;
 }) {
   return (
-    <section aria-label="Advanced" className="flex flex-col gap-3 border-t border-border pt-3">
+    <section
+      aria-label="Advanced"
+      className="flex flex-col gap-3 border-t border-border pt-3"
+    >
       <div className="flex flex-col gap-1">
         <h3 className="text-[12.5px] font-semibold">Saved stems</h3>
         <p className="text-[11.5px] leading-snug text-muted-foreground">
-          {state.cache?.detail ?? 'Separated stems are saved on this computer.'}
+          {state.cache?.detail ?? "Separated stems are saved on this computer."}
         </p>
         {state.cacheNote === null ? null : (
-          <p role="status" aria-live="polite" className="text-[11.5px] text-muted-foreground">
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-[11.5px] text-muted-foreground"
+          >
             {state.cacheNote}
           </p>
         )}
@@ -418,7 +446,11 @@ function Advanced({
         Copy debug report
       </Button>
       {state.copyNote === null ? null : (
-        <p role="status" aria-live="polite" className="text-[11.5px] text-muted-foreground">
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-[11.5px] text-muted-foreground"
+        >
           {state.copyNote}
         </p>
       )}
@@ -446,22 +478,29 @@ export function App({ controller }: { controller: PopupController }) {
     controller.getState,
   );
   const view = state.view;
-  const notVideo = view !== null && view.state === 'idle' && view.pageKind === 'other';
-  const live = view !== null && (view.state === 'ready' || view.state === 'paused');
+  const notVideo =
+    view !== null && view.state === "idle" && view.pageKind === "other";
+  const live =
+    view !== null && (view.state === "ready" || view.state === "paused");
   const showPrimary =
     view === null ||
-    (view.state !== 'unsupported' && !(view.state === 'idle' && view.pageKind === 'other'));
+    (view.state !== "unsupported" &&
+      !(view.state === "idle" && view.pageKind === "other"));
   const primaryLabel =
-    view === null ? 'Start karaoke' : view.state === 'error' ? 'Try again' : view.actionLabel;
+    view === null
+      ? "Start karaoke"
+      : view.state === "error"
+        ? "Try again"
+        : view.actionLabel;
   const runPrimary = () => {
     if (view === null) {
       return;
     }
-    if (view.state === 'error') {
+    if (view.state === "error") {
       controller.retry();
-    } else if (view.action === 'site') {
+    } else if (view.action === "site") {
       controller.showOnSite();
-    } else if (view.action === 'stop') {
+    } else if (view.action === "stop") {
       controller.stop();
     } else {
       controller.start();
@@ -475,12 +514,12 @@ export function App({ controller }: { controller: PopupController }) {
         <div className="flex items-center gap-1">
           <Badge variant="outline">
             {view === null
-              ? 'Checking tab'
-              : view.pageKind === 'video'
-                ? 'On for this site'
-                : view.pageKind === 'off'
-                  ? 'Off for this site'
-                  : 'Not a web page'}
+              ? "Checking tab"
+              : view.pageKind === "video"
+                ? "On for this site"
+                : view.pageKind === "off"
+                  ? "Off for this site"
+                  : "Not a web page"}
           </Badge>
           {/* 40 px to touch, 32 px of header: the extra 4 px hangs into the padding. */}
           <ThemeToggle
@@ -497,7 +536,9 @@ export function App({ controller }: { controller: PopupController }) {
       {live ? (
         <div className="flex h-12 items-center gap-3 rounded-lg bg-accent px-3">
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[12.5px] font-semibold">{ORIGINAL_TRACK}</span>
+            <span className="text-[12.5px] font-semibold">
+              {ORIGINAL_TRACK}
+            </span>
             <span className="truncate text-[11px] text-muted-foreground">
               {ORIGINAL_TRACK_HINT}
             </span>
@@ -524,7 +565,7 @@ export function App({ controller }: { controller: PopupController }) {
         </Button>
       ) : null}
 
-      {view !== null && view.state === 'error' ? (
+      {view !== null && view.state === "error" ? (
         <>
           <Button
             type="button"
@@ -538,11 +579,17 @@ export function App({ controller }: { controller: PopupController }) {
             Copy debug report
           </Button>
           {state.copyNote === null ? null : (
-            <p role="status" aria-live="polite" className="text-[11.5px] text-muted-foreground">
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-[11.5px] text-muted-foreground"
+            >
               {state.copyNote}
             </p>
           )}
-          {state.debugText === null ? null : <DebugDump text={state.debugText} />}
+          {state.debugText === null ? null : (
+            <DebugDump text={state.debugText} />
+          )}
         </>
       ) : null}
 
@@ -552,23 +599,33 @@ export function App({ controller }: { controller: PopupController }) {
         <>
           <Separator />
           <div className="flex flex-col">
-            <div className="flex h-12 items-center justify-between gap-2">
-              <span className="text-[12.5px] font-medium">Key for the next song</span>
-              <KeyStepper view={view} controller={controller} />
-            </div>
-            <div className="flex h-12 items-center justify-between gap-2">
-              <Label htmlFor="show-advanced" className="text-[12.5px] font-medium">
-                Show advanced controls
-              </Label>
-              <Switch
-                id="show-advanced"
-                aria-label="Show advanced controls"
-                checked={state.showAdvanced}
-                onCheckedChange={(checked) => {
-                  controller.setShowAdvanced(checked);
-                }}
-              />
-            </div>
+            {/* No audio to play: the key and advanced controls would do nothing. */}
+            {view.state === "error" ? null : (
+              <>
+                <div className="flex h-12 items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-medium">
+                    Key for the next song
+                  </span>
+                  <KeyStepper view={view} controller={controller} />
+                </div>
+                <div className="flex h-12 items-center justify-between gap-2">
+                  <Label
+                    htmlFor="show-advanced"
+                    className="text-[12.5px] font-medium"
+                  >
+                    Show advanced controls
+                  </Label>
+                  <Switch
+                    id="show-advanced"
+                    aria-label="Show advanced controls"
+                    checked={state.showAdvanced}
+                    onCheckedChange={(checked) => {
+                      controller.setShowAdvanced(checked);
+                    }}
+                  />
+                </div>
+              </>
+            )}
             <CacheRow state={state} controller={controller} />
             {/* Two links to one row: the error state is near the 600 px Chrome allows. */}
             <div className="grid grid-cols-2 gap-3">
@@ -581,12 +638,15 @@ export function App({ controller }: { controller: PopupController }) {
                 className="flex h-12 items-center gap-2 text-[12.5px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/55"
               >
                 <span className="flex-1">Audio source</span>
-                <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 text-muted-foreground"
+                />
               </a>
               {notVideo ? null : <StudioRow controller={controller} />}
             </div>
           </div>
-          {state.showAdvanced ? (
+          {state.showAdvanced && view.state !== "error" ? (
             <Advanced state={state} view={view} controller={controller} />
           ) : null}
         </>

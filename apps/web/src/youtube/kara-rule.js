@@ -53,9 +53,15 @@ function loudest(formats, wanted) {
   return best;
 }
 
+// Says in the page's console why no audio was reported.
+function why(reason) {
+  console.warn(`Kara rule: no audio, ${reason}.`);
+  return null;
+}
+
 async function find(videoId) {
   const cfg = await pageConfig();
-  if (cfg === null) return null;
+  if (cfg === null) return why('the page settings never appeared');
   const visitor = typeof cfg.visitorData === 'string' && cfg.visitorData !== '' ? cfg.visitorData : undefined;
   const response = await fetch(`/youtubei/v1/player?key=${encodeURIComponent(cfg.key)}&prettyPrint=false`, {
     method: 'POST',
@@ -73,15 +79,17 @@ async function find(videoId) {
       racyCheckOk: true,
     }),
   });
-  if (!response.ok) return null;
+  if (!response.ok) return why(`YouTube answered ${response.status}`);
   const player = await response.json();
-  if (player.playabilityStatus?.status !== 'OK' || player.videoDetails?.videoId !== videoId) return null;
-  if (player.videoDetails.isLive === true) return null;
+  if (player.playabilityStatus?.status !== 'OK' || player.videoDetails?.videoId !== videoId) {
+    return why(`YouTube said ${player.playabilityStatus?.status}: ${player.playabilityStatus?.reason ?? ''}`);
+  }
+  if (player.videoDetails.isLive === true) return why('live streams are skipped');
   const data = player.streamingData ?? {};
   const audio = (type) => type.startsWith('audio/');
   const best = loudest(data.adaptiveFormats, audio) ?? loudest(data.formats, audio);
   return best === null
-    ? null
+    ? why('no audio address in the answer')
     : { url: best.url, mimeType: best.mimeType, contentLength: Number(best.contentLength), title: player.videoDetails.title };
 }
 
@@ -95,7 +103,8 @@ function check() {
     .then((stream) => {
       if (stream !== null && asked === videoId) kara.report(stream);
     })
-    .catch(() => {
+    .catch((error) => {
+      why(String(error));
       asked = null;
     });
 }
