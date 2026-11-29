@@ -21,6 +21,7 @@ import { pageKey } from './content/page.ts';
 import { accessPattern, audioUrl, healthUrl, HELPER_PROBLEM, NEEDS_ACCESS, NO_AUDIO, stemsUrl } from './source.ts';
 import { readPageMemory, readSource } from './source-store.ts';
 import { finishSite, SITES_KEY, syncPanelScript } from './sites.ts';
+import { readRules, syncRules } from './rules.ts';
 
 /**
  * The service worker: the tab, the offscreen document, and the routing.
@@ -597,6 +598,8 @@ watchDuetConfig((config) => {
 // First run: ask how the audio gets in, once.
 chrome.runtime.onInstalled.addListener((details) => {
   syncPanelScript().catch(() => undefined);
+  // An update or reload can leave the person's rules unregistered; put them back.
+  readRules().then(syncRules).catch(() => undefined);
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('onboarding.html') }).catch(() => undefined);
   }
