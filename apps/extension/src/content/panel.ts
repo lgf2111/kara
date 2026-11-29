@@ -94,7 +94,10 @@ let panelSequence = 0;
 /** The microphone desk's five sliders, in the order they are drawn. */
 type MicSlider = 'level' | 'reverb' | 'echo' | 'tone' | 'compression';
 
-const MIC_SLIDERS: readonly { readonly key: MicSlider; readonly label: string }[] = [
+const MIC_SLIDERS: readonly {
+  readonly key: MicSlider;
+  readonly label: string;
+}[] = [
   { key: 'level', label: 'Level' },
   { key: 'reverb', label: 'Reverb' },
   { key: 'echo', label: 'Echo' },
@@ -285,19 +288,27 @@ function brandMark(): SVGSVGElement {
 /**
  * How much room the panel has been given.
  *
- * `overlay` is the card that floats over a video's picture. `wide` is the same
- * panel in a page of its own, where it becomes cells of the page's grid rather
- * than a floating box.
+ * `overlay` is the card that floats over a video's picture. `popup` is the
+ * same card in the toolbar popup, in the popup's flow rather than over a
+ * player. `wide` is the same panel in a page of its own, where it becomes
+ * cells of the page's grid rather than a floating box.
  */
-export type PanelVariant = 'overlay' | 'wide';
+export type PanelVariant = 'overlay' | 'popup' | 'wide';
 
 export function mountPanel(
   container: HTMLElement,
   handlers: PanelHandlers,
-  options: { readonly variant?: PanelVariant; readonly theme?: ThemeChoice | null } = {},
+  options: {
+    readonly variant?: PanelVariant;
+    readonly theme?: ThemeChoice | null;
+  } = {},
 ): Panel {
   const panelId = ++panelSequence;
-  const overlay = (options.variant ?? 'overlay') === 'overlay';
+  const variant = options.variant ?? 'overlay';
+  // The compact card, in the popup as much as over a video.
+  const overlay = variant !== 'wide';
+  // Only over a video does the card float and fit itself to the player.
+  const floating = variant === 'overlay';
   const uid = (name: string): string => `kara-${name}-${String(panelId)}`;
   /** The last view drawn, for handlers that need the state they act on. */
   let lastView: PanelView | null = null;
@@ -305,12 +316,14 @@ export function mountPanel(
   const host = document.createElement('div');
   // Inline, because inline beats any stylesheet the page has: clear of the
   // control bar at the bottom, and 288 px wide unless the player is narrower.
-  host.style.position = 'absolute';
-  host.style.left = '12px';
-  host.style.bottom = '72px';
-  host.style.zIndex = '60';
-  host.style.width = '288px';
-  host.style.maxWidth = 'calc(100% - 24px)';
+  if (floating) {
+    host.style.position = 'absolute';
+    host.style.left = '12px';
+    host.style.bottom = '72px';
+    host.style.zIndex = '60';
+    host.style.width = '288px';
+    host.style.maxWidth = 'calc(100% - 24px)';
+  }
   host.style.opacity = '1';
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   host.style.transition = reduceMotion ? 'none' : 'opacity 160ms ease';
@@ -329,7 +342,7 @@ export function mountPanel(
   const panel = div(
     'panel box-border flex max-h-full w-full flex-col gap-2 overflow-hidden rounded-2xl border border-input bg-card p-3 text-[13.5px] leading-[1.45] text-card-foreground shadow-2xl',
   );
-  panel.dataset['variant'] = options.variant ?? 'overlay';
+  panel.dataset['variant'] = overlay ? 'overlay' : 'wide';
   panel.setAttribute('role', 'region');
   panel.setAttribute('aria-label', 'Kara karaoke controls');
 
@@ -1592,7 +1605,7 @@ export function mountPanel(
 
   function fit(): void {
     const height = container.clientHeight;
-    if (!overlay || height <= 0) {
+    if (!overlay || (floating && height <= 0)) {
       return;
     }
     const hard = Math.max(0, height - 24);
@@ -1608,6 +1621,9 @@ export function mountPanel(
       launch.hidden && fileBox.hidden && loading.hidden && errorBox.hidden && (!controls || advanced.box.hidden);
     middle.dataset['scroll'] = 'off';
     panel.style.maxHeight = '';
+    if (!floating) {
+      return;
+    }
 
     const full = (): number => panel.getBoundingClientRect().height;
     // An open Advanced drawer needs a block of it to scroll in, 44 px at least.

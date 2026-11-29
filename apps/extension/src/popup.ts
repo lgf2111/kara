@@ -3,6 +3,9 @@ import { getChoice, type ThemeChoice } from '@kara/ui/theme-mode';
 import { canNudge, clampKey, KEY_DEFAULT, nudgeKey } from './audio/key.ts';
 import { isRunning } from './audio/status.ts';
 import { debugReportText } from './debug-report.ts';
+import { CALL_NAMES, FILE_PART_BYTES, base64Of, PANEL_PORT } from './content/panel-link.ts';
+import type { PanelHandlers } from './content/panel.ts';
+import type { PanelView } from './content/panel-view.ts';
 import {
   cacheUsageView,
   popupView,
@@ -80,6 +83,8 @@ export interface PopupUiState {
   readonly copyNote: string | null;
   /** The selected report when the clipboard is unavailable. */
   readonly debugText: string | null;
+  /** The page's panel, while the tab has a video Kara is following. */
+  readonly panel: PanelView | null;
 }
 
 export interface PopupController {
@@ -103,6 +108,10 @@ export interface PopupController {
   /** Asks Chrome for this site and puts the panel in the tab, granted or not. */
   showOnSite(): void;
   removeSite(): void;
+  /** What the page's panel does when clicked here: each goes to the tab. */
+  panelHandlers(): PanelHandlers;
+  /** Follows the page's one-line notes, such as a finished export. */
+  onFlash(listener: (message: string) => void): () => void;
 }
 
 export function createPopupController(): PopupController {
@@ -132,6 +141,54 @@ export function createPopupController(): PopupController {
   let debugText: string | null = null;
 
   const listeners = new Set<() => void>();
+  let panel: PanelView | null = null;
+  let port: chrome.runtime.Port | null = null;
+  const flashListeners = new Set<(message: string) => void>();
+
+  /** Opens the line to the tab's content script, which sends its panel's view. */
+  function connectPanel(tab: number): void {
+    port = chrome.tabs.connect(tab, { name: PANEL_PORT });
+    port.onMessage.addListener((raw: unknown) => {
+      const message = raw as {
+        type?: unknown;
+        view?: unknown;
+        message?: unknown;
+      };
+      if (message.type === 'view') {
+        panel = (message.view ?? null) as PanelView | null;
+        emit();
+      } else if (message.type === 'flash' && typeof message.message === 'string') {
+        for (const listener of flashListeners) {
+          listener(message.message);
+        }
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      // No content script in the tab: the popup's own controls stay.
+      void chrome.runtime.lastError;
+      port = null;
+      panel = null;
+      emit();
+    });
+  }
+
+  /** Sends a chosen file to the tab in parts; a port message is JSON. */
+  async function sendFile(file: File): Promise<void> {
+    const count = Math.max(1, Math.ceil(file.size / FILE_PART_BYTES));
+    for (let index = 0; index < count; index += 1) {
+      const data = await base64Of(
+        file.slice(index * FILE_PART_BYTES, (index + 1) * FILE_PART_BYTES),
+      );
+      port?.postMessage({
+        type: 'file-part',
+        index,
+        count,
+        data,
+        name: file.name,
+        mimeType: file.type,
+      });
+    }
+  }
 
   function view(): PopupView {
     return popupView({ report, url, key, pipeline, siteOn, siteGranted });
@@ -155,6 +212,7 @@ export function createPopupController(): PopupController {
       cacheNote,
       copyNote,
       debugText,
+      panel,
     };
   }
 
@@ -343,7 +401,10 @@ export function createPopupController(): PopupController {
     if (theme !== null) {
       writeTheme(theme).catch(() => undefined);
     }
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await chrome.tabs.query({
+      active: true,
+      currentWindow: true,
+    });
     tabId = tab?.id ?? null;
     url = tab?.url;
     const origin = siteOrigin(url);
@@ -352,6 +413,9 @@ export function createPopupController(): PopupController {
         (await readSites()).includes(origin) &&
         (await chrome.permissions.contains({ origins: [sitePattern(origin)] }));
       siteOn = siteGranted || (await panelIn(tabId));
+      if (siteOn) {
+        connectPanel(tabId);
+      }
     }
     const settings = await readSettings();
     key = settings.key;
@@ -405,6 +469,28 @@ export function createPopupController(): PopupController {
     setTheme(choice) {
       writeTheme(choice).catch(() => undefined);
     },
+    panelHandlers() {
+      const calls = Object.fromEntries(
+        CALL_NAMES.map((name) => [
+          name,
+          (arg?: unknown) => {
+            port?.postMessage({ type: 'call', name, arg });
+          },
+        ]),
+      );
+      return {
+        ...calls,
+        onFile: (file: File) => {
+          void sendFile(file);
+        },
+      } as unknown as PanelHandlers;
+    },
+    onFlash(listener) {
+      flashListeners.add(listener);
+      return () => {
+        flashListeners.delete(listener);
+      };
+    },
     setOriginalTrack,
     clearCache: clearStemCacheNow,
     copyReport,
@@ -414,7 +500,9 @@ export function createPopupController(): PopupController {
       void chrome.tabs.create({ url: STUDIO_URL });
     },
     openAudioSource() {
-      void chrome.tabs.create({ url: chrome.runtime.getURL('onboarding.html') });
+      void chrome.tabs.create({
+        url: chrome.runtime.getURL('onboarding.html'),
+      });
     },
     showOnSite() {
       const origin = siteOrigin(url);

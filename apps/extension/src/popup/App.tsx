@@ -12,6 +12,7 @@ import { Skeleton } from "@kara/ui/react/skeleton";
 import { Switch } from "@kara/ui/react/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@kara/ui/react/tabs";
 import { ThemeToggle } from "@kara/ui/react/theme-toggle";
+import { getChoice, type ThemeChoice } from "@kara/ui/theme-mode";
 
 import { STABLE } from "../features.ts";
 import {
@@ -20,6 +21,7 @@ import {
   type PopupUiState,
 } from "../popup.ts";
 import { ORIGINAL_TRACK, ORIGINAL_TRACK_HINT } from "../content/panel-view.ts";
+import { mountPanel, type Panel } from "../content/panel.ts";
 import { BetaSections } from "./BetaSections.tsx";
 import { OTHER_PLATFORMS_NOTE, type PopupView } from "./popup-view.ts";
 
@@ -471,6 +473,52 @@ function Advanced({
   );
 }
 
+/** The page's panel, drawn here; every click goes back to the tab. */
+function PagePanel({
+  controller,
+  theme,
+}: {
+  controller: PopupController;
+  theme: ThemeChoice | null;
+}) {
+  const slot = useRef<HTMLDivElement>(null);
+  const panel = useRef<Panel | null>(null);
+  const view = useSyncExternalStore(
+    controller.subscribe,
+    () => controller.getState().panel,
+  );
+  useEffect(() => {
+    if (slot.current === null) {
+      return;
+    }
+    const mounted = mountPanel(slot.current, controller.panelHandlers(), {
+      variant: "popup",
+      theme,
+    });
+    panel.current = mounted;
+    const stopFlash = controller.onFlash((message) => {
+      mounted.flash(message);
+    });
+    return () => {
+      stopFlash();
+      mounted.destroy();
+      panel.current = null;
+    };
+    // The theme is painted by its own effect below, not by a remount.
+  }, [controller]);
+  useEffect(() => {
+    if (theme !== null) {
+      panel.current?.setTheme(theme);
+    }
+  }, [theme]);
+  useEffect(() => {
+    if (view !== null) {
+      panel.current?.update(view);
+    }
+  }, [view]);
+  return <div ref={slot} />;
+}
+
 export function App({ controller }: { controller: PopupController }) {
   const state = useSyncExternalStore(
     controller.subscribe,
@@ -478,6 +526,8 @@ export function App({ controller }: { controller: PopupController }) {
     controller.getState,
   );
   const view = state.view;
+  const onPage = state.panel !== null;
+  const [theme, setTheme] = useState(getChoice);
   const notVideo =
     view !== null && view.state === "idle" && view.pageKind === "other";
   const live =
@@ -526,14 +576,17 @@ export function App({ controller }: { controller: PopupController }) {
             className="-my-1"
             onChoose={(choice) => {
               controller.setTheme(choice);
+              setTheme(choice);
             }}
           />
         </div>
       </header>
 
-      <StatusBlock state={state} view={view} />
+      {onPage ? <PagePanel controller={controller} theme={theme} /> : null}
 
-      {live ? (
+      {onPage ? null : <StatusBlock state={state} view={view} />}
+
+      {live && !onPage ? (
         <div className="flex h-12 items-center gap-3 rounded-lg bg-accent px-3">
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="text-[12.5px] font-semibold">
@@ -553,7 +606,7 @@ export function App({ controller }: { controller: PopupController }) {
         </div>
       ) : null}
 
-      {showPrimary ? (
+      {showPrimary && !onPage ? (
         <Button
           type="button"
           size="lg"
@@ -602,12 +655,14 @@ export function App({ controller }: { controller: PopupController }) {
             {/* No audio to play: the key and advanced controls would do nothing. */}
             {view.state === "error" ? null : (
               <>
-                <div className="flex h-12 items-center justify-between gap-2">
-                  <span className="text-[12.5px] font-medium">
-                    Key for the next song
-                  </span>
-                  <KeyStepper view={view} controller={controller} />
-                </div>
+                {onPage ? null : (
+                  <div className="flex h-12 items-center justify-between gap-2">
+                    <span className="text-[12.5px] font-medium">
+                      Key for the next song
+                    </span>
+                    <KeyStepper view={view} controller={controller} />
+                  </div>
+                )}
                 <div className="flex h-12 items-center justify-between gap-2">
                   <Label
                     htmlFor="show-advanced"

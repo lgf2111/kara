@@ -1,5 +1,3 @@
-import type { ThemeChoice } from '@kara/ui/theme-mode';
-
 import { analyzedFraction } from './audio/analysis.ts';
 import { isRunning } from './audio/status.ts';
 import type { DuetMix } from './audio/duet.ts';
@@ -22,10 +20,16 @@ import {
   type SongAnalysis,
 } from './audio/song-analysis.ts';
 import { mountAnalysisBar, type AnalysisBar } from './content/analysis-bar.ts';
-import { panelView } from './content/panel-view.ts';
+import { panelView, type PanelView } from './content/panel-view.ts';
 import { readSettings, watchSettings } from './settings-store.ts';
-import { readTheme, watchTheme } from './theme-store.ts';
-import { mountPanel, type Panel } from './content/panel.ts';
+import type { PanelHandlers } from './content/panel.ts';
+import {
+  base64Of,
+  FILE_PART_BYTES,
+  fileFromParts,
+  PANEL_PORT,
+  parsePopupMessage,
+} from './content/panel-link.ts';
 import { mountPracticeOverlay, type PracticeOverlay } from './content/practice-overlay.ts';
 import { practiceOverlayView } from './content/practice-view.ts';
 import { shouldMuteVideo } from './content/video-mute.ts';
@@ -114,7 +118,7 @@ interface ReportHolder {
 interface Mounted {
   readonly player: HTMLElement;
   readonly video: HTMLVideoElement;
-  readonly panel: Panel;
+  readonly handlers: PanelHandlers;
   readonly analysisBar: AnalysisBar;
   readonly practiceOverlay: PracticeOverlay;
 }
@@ -131,12 +135,9 @@ let report: StatusReport | null = null;
  * changing it in the popup changes the panel that is already on screen.
  */
 let showAdvanced = false;
-/**
- * The light/dark choice the popup saved; null follows the system. Undefined
- * until the first read answers, and no panel is mounted before then, so the
- * panel never paints in one theme and then jumps to the other.
- */
-let theme: ThemeChoice | null | undefined;
+/** The open popups showing this page's panel, and the view they were last sent. */
+const popups = new Set<chrome.runtime.Port>();
+let sentView: string | null = null;
 let inAd = false;
 /**
  * How the person said the audio gets in, and whether they have asked for the
@@ -147,7 +148,10 @@ let fileMode = false;
 /** The page a source rule last reported an address for, by page key. */
 let rulePage: string | null = null;
 /** The file this page was played from before, read when the panel mounts. */
-let remembered: { readonly page: string; readonly memory: PageMemory | null } | null = null;
+let remembered: {
+  readonly page: string;
+  readonly memory: PageMemory | null;
+} | null = null;
 /**
  * The video's length when the stems started. A different length mid-session
  * is the page playing something else in the same element (an ad, say): the
@@ -175,7 +179,10 @@ let practiceFrame: number | null = null;
  * rather than a map: this is a cache for the song on screen, not a library or
  * a history, and moving to another video replaces it.
  */
-let songAnalysisCache: { readonly videoId: string; readonly analysis: SongAnalysis } | null = null;
+let songAnalysisCache: {
+  readonly videoId: string;
+  readonly analysis: SongAnalysis;
+} | null = null;
 /** The score with every note still unhit, for a run that ended before singing. */
 const NO_PRACTICE_SCORE = normalisePracticeScore(null);
 /**
@@ -227,21 +234,35 @@ function running(): boolean {
   return report !== null && isRunning(report.status);
 }
 
+/** Sends the panel's view to every open popup, when it changed. */
+function sendView(view: PanelView | null, port?: chrome.runtime.Port): void {
+  const text = JSON.stringify(view);
+  if (port === undefined && text === sentView) {
+    return;
+  }
+  sentView = text;
+  for (const each of port === undefined ? popups : [port]) {
+    each.postMessage({ type: 'view', view });
+  }
+}
+
 function refresh(): void {
   const analysis =
     report !== null && songAnalysisCache !== null && report.videoId === songAnalysisCache.videoId
       ? songAnalysisCache.analysis
       : null;
-  mounted?.panel.update(
-    panelView({
-      report,
-      practice,
-      analysis,
-      showAdvanced,
-      fileFlow: fileFlow(),
-      pageAudio: mounted !== null && pageMedia(mounted.video) !== null,
-      warning: mismatchWarning(),
-    }),
+  sendView(
+    mounted === null
+      ? null
+      : panelView({
+          report,
+          practice,
+          analysis,
+          showAdvanced,
+          fileFlow: fileFlow(),
+          pageAudio: pageMedia(mounted.video) !== null,
+          warning: mismatchWarning(),
+        }),
   );
   const ready =
     report !== null && isRunning(report.status) && !inAd
@@ -597,14 +618,11 @@ function unmount(): void {
     }
   }
   was.analysisBar.destroy();
-  was.panel.destroy();
+  sendView(null);
   was.practiceOverlay.destroy();
 }
 
 function mount(): void {
-  if (theme === undefined) {
-    return;
-  }
   const parts = findPlayer();
   if (parts === null) {
     if (!moaned && performance.now() - startedAt > GRACE_MS) {
@@ -613,7 +631,7 @@ function mount(): void {
     }
     return;
   }
-  const panel = mountPanel(parts.player, {
+  const handlers: PanelHandlers = {
     onToggle: () => {
       toggled();
     },
@@ -677,11 +695,11 @@ function mount(): void {
     onGrant: (origin) => {
       toBackground({ type: 'request-grant', origin });
     },
-  }, { theme });
+  };
   mounted = {
     player: parts.player,
     video: parts.video,
-    panel,
+    handlers,
     analysisBar: mountAnalysisBar(parts.player),
     practiceOverlay: mountPracticeOverlay(parts.player, {
       onSingAgain: () => {
@@ -735,7 +753,7 @@ function mount(): void {
 
 /** Mounted, and still attached to the page the person is looking at. */
 function attached(): boolean {
-  return mounted !== null && mounted.panel.host.isConnected && mounted.video.isConnected;
+  return mounted !== null && mounted.player.isConnected && mounted.video.isConnected;
 }
 
 function ensure(): void {
@@ -779,23 +797,6 @@ function usePageAudio(): void {
   refresh();
 }
 
-/** Larger than this and a runtime message gets slow; smaller means more of them. */
-const FILE_PART_BYTES = 4 * 1024 * 1024;
-
-function base64Of(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = String(reader.result);
-      resolve(text.slice(text.indexOf(',') + 1));
-    };
-    reader.onerror = () => {
-      reject(new Error('the file could not be read'));
-    };
-    reader.readAsDataURL(blob);
-  });
-}
-
 /**
  * Hands the chosen file to the offscreen document in parts, then starts. A
  * runtime message is JSON, so the file cannot travel whole.
@@ -817,7 +818,13 @@ async function chooseFile(file: File): Promise<void> {
         file.slice(index * FILE_PART_BYTES, (index + 1) * FILE_PART_BYTES),
       );
       const answer: unknown = await chrome.runtime.sendMessage(
-        packet('offscreen', { type: 'file-part', transfer, index, count, data }),
+        packet('offscreen', {
+          type: 'file-part',
+          transfer,
+          index,
+          count,
+          data,
+        }),
       );
       if (answer !== true) {
         throw new Error('the chosen file did not reach Kara');
@@ -996,9 +1003,12 @@ chrome.runtime.onMessage.addListener((message: unknown) => {
     onStatus(body);
   }
   if (body.type === 'export-done') {
-    mounted?.panel.flash(
-      body.ok ? `Saved ${body.reason}` : `No file: ${body.reason}`,
-    );
+    for (const port of popups) {
+      port.postMessage({
+        type: 'flash',
+        message: body.ok ? `Saved ${body.reason}` : `No file: ${body.reason}`,
+      });
+    }
   }
   if (body.type === 'practice-analysis') {
     onPracticeAnalysis(body);
@@ -1079,15 +1089,33 @@ window.addEventListener('pagehide', () => {
 // Faster than the panel, because this one is load-bearing: the stems are
 // anchored to these.
 setInterval(tellMedia, MEDIA_TICK_MS);
-// The panel waits for the saved theme, then follows every change to it.
-watchTheme((choice) => {
-  theme = choice;
-  mounted?.panel.setTheme(choice);
-});
-void readTheme().then((choice) => {
-  // A change that landed while the read was in flight is the newer answer.
-  if (theme === undefined) {
-    theme = choice;
+// The panel lives in the popup: an open popup is sent the view, and its
+// clicks come back here to the handlers of the video being watched.
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== PANEL_PORT) {
+    return;
   }
-  ensure();
+  popups.add(port);
+  const parts: string[] = [];
+  port.onMessage.addListener((raw: unknown) => {
+    const message = parsePopupMessage(raw);
+    const handlers = mounted?.handlers;
+    if (message === null || handlers === undefined) {
+      return;
+    }
+    if (message.type === 'call') {
+      (handlers[message.name] as ((arg: unknown) => void) | undefined)?.(message.arg);
+      return;
+    }
+    parts[message.index] = message.data;
+    if (message.index === message.count - 1) {
+      void chooseFile(fileFromParts(parts.splice(0), message.name, message.mimeType));
+    }
+  });
+  port.onDisconnect.addListener(() => {
+    popups.delete(port);
+  });
+  sendView(JSON.parse(sentView ?? 'null') as PanelView | null, port);
 });
+
+ensure();
