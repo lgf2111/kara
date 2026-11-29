@@ -247,3 +247,19 @@ def test_anchor_parsing_and_validation() -> None:
     assert validate_anchor(segments, 1, 4.0, 5.0) is segments[1]
     with pytest.raises(ValueError):
         validate_anchor(segments, 1, 1.0, 2.0)
+
+
+def test_measure_windows_gives_the_same_rows_across_processes() -> None:
+    from kara_duet.config import MODEL_SAMPLE_RATE
+    from kara_duet.voicemap import measure_windows
+
+    t = np.arange(3 * MODEL_SAMPLE_RATE) / MODEL_SAMPLE_RATE
+    low = (0.2 * np.sin(2 * np.pi * 220.0 * t)).astype(np.float32)
+    high = (0.2 * np.sin(2 * np.pi * 440.0 * t)).astype(np.float32)
+    high[MODEL_SAMPLE_RATE : 2 * MODEL_SAMPLE_RATE] = 0  # a silent second skips pitch
+
+    serial = measure_windows((low, high), 3.0, workers=1)
+    parallel = measure_windows((low, high), 3.0, workers=2)
+    assert serial == parallel
+    assert [w.f0[1] is None for w in serial] == [False, True, False]
+    assert serial[0].f0[0] == pytest.approx(220.0, rel=0.03)

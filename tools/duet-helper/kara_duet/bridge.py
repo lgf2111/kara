@@ -14,6 +14,7 @@ extension's popup under "Duet helper".
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import secrets
@@ -22,7 +23,6 @@ import subprocess
 import sys
 import threading
 import time
-import uuid
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -204,13 +204,19 @@ class Bridge:
         # One song at a time, newest wins: a new session must not be blocked
         # by a job left behind when the previous tab stopped.
         self.cancel_active("replaced by a newer song")
-        job_id = uuid.uuid4().hex[:12]
+        # The same stem gives the same id, so a song split before is reused
+        # instead of running the model again.
+        job_id = hashlib.sha256(wav_bytes).hexdigest()[:12]
         directory = self.jobs_dir / job_id
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / "input.wav").write_bytes(wav_bytes)
         job = Job(job_id, directory)
         with self.lock:
             self.jobs[job_id] = job
+        if (directory / "map.json").is_file() and (directory / "chunks" / "meta.json").is_file():
+            os.utime(directory)  # in use again: restart the cleanup clock
+            job.state = job.phase = "done"
+            return job
+        (directory / "input.wav").write_bytes(wav_bytes)
         command = [
             sys.executable,
             str(self.helper),

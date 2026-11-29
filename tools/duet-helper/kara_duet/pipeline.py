@@ -56,7 +56,10 @@ def separate_and_save(
     overlap = int(round(overlap_seconds * MODEL_SAMPLE_RATE))
     hop = chunk - overlap
     total = max(1, (max(0, frames - overlap) + hop - 1) // hop)
-    print(json.dumps({"stage": "loading", "device": str(device)}), flush=True)
+    print(
+        json.dumps({"stage": "loading", "device": str(device), "done": 0, "total": total}),
+        flush=True,
+    )
     model = load_model(unmixx_dir, device)
     meta = {"totalFrames": frames, "chunk": chunk, "overlap": overlap, "chunks": []}
     started = time.monotonic()

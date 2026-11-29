@@ -10,8 +10,9 @@ says who sings when and at what pitch. This replaces the guesswork in
   stream whose pitch sits nearer a part's notes is that part (the model's
   output order is only stable inside one chunk);
 - both parts on the same note is a unison line;
-- sung audio the score has no note for is kept in both voices, so a slightly
-  misaligned score never drops a line.
+- sung audio the score has no note for goes to the part whose nearest note
+  is closer, so a slightly misaligned score never drops a line and never
+  copies one singer into the other's voice; only an even tie is kept in both.
 """
 
 from __future__ import annotations
@@ -122,7 +123,17 @@ def _frame_kind(notes, spans, windows, time: float) -> tuple[str, int | None]:
         return "both", None
     if one or two:
         return "solo", 1 if one else 2
-    return ("unscored", None) if _sung(windows, time) else ("none", None)
+    if not _sung(windows, time):
+        return "none", None
+    gap1, gap2 = _gap(spans[1], time), _gap(spans[2], time)
+    if abs(gap1 - gap2) < STEP_SECONDS:
+        return "unscored", None
+    return "unscored", 1 if gap1 < gap2 else 2
+
+
+def _gap(spans: Sequence[tuple[float, float]], time: float) -> float:
+    """Seconds from `time` to the nearest span of one part."""
+    return min((max(a - time, time - b, 0.0) for a, b in spans), default=math.inf)
 
 
 def _chunk_order(
@@ -176,7 +187,7 @@ def guided_segments(
             continue
         segments.append(
             Segment(
-                kind="unison" if kind == "unscored" else kind,
+                kind=("solo" if voice else "unison") if kind == "unscored" else kind,
                 start=time,
                 end=min(duration, time + STEP_SECONDS),
                 voice=voice,

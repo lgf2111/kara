@@ -20,7 +20,9 @@ re-rendered in seconds without running UNMIXX again.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -584,38 +586,59 @@ def save_wav(path: Path, voice: np.ndarray, sample_rate: int) -> None:
     sf.write(path, stereo.T, sample_rate)
 
 
+def _median_f0(piece: np.ndarray) -> float | None:
+    f0, voiced, _ = librosa.pyin(
+        piece,
+        fmin=65,
+        fmax=800,
+        sr=MODEL_SAMPLE_RATE,
+        frame_length=2048,
+        hop_length=512,
+    )
+    values = f0[voiced & np.isfinite(f0)]
+    return float(np.median(values)) if len(values) else None
+
+
 def measure_windows(
     streams: Sequence[np.ndarray],
     total_seconds: float,
     on_progress: Callable[[int, int], None] | None = None,
+    workers: int | None = None,
 ) -> list[Window]:
-    """One energy/f0 row per second, for both continuous streams."""
-    windows: list[Window] = []
+    """One energy/f0 row per second, for both continuous streams.
+
+    pyin is single-threaded and every second is independent, so the seconds
+    run across CPU cores; `workers=1` keeps it in this process.
+    """
     total = int(total_seconds)
+    rms_rows: list[tuple[float, float]] = []
+    pieces: list[np.ndarray] = []
     for second in range(total):
         a = int(second * MODEL_SAMPLE_RATE)
         b = int((second + 1) * MODEL_SAMPLE_RATE)
-        rms: list[float] = []
-        f0s: list[float | None] = []
+        row: list[float] = []
         for slot in range(2):
             piece = streams[slot][a:b]
             if len(piece) < b - a:
                 piece = np.pad(piece, (0, b - a - len(piece)))
-            rms.append(float(np.sqrt(np.mean(piece**2))))
-            if rms[-1] < 0.004:
-                f0s.append(None)
-                continue
-            f0, voiced, _ = librosa.pyin(
-                piece,
-                fmin=65,
-                fmax=800,
-                sr=MODEL_SAMPLE_RATE,
-                frame_length=2048,
-                hop_length=512,
-            )
-            values = f0[voiced & np.isfinite(f0)]
-            f0s.append(float(np.median(values)) if len(values) else None)
-        windows.append(Window(time=float(second), rms=(rms[0], rms[1]), f0=(f0s[0], f0s[1])))
-        if on_progress is not None:
-            on_progress(second + 1, total)
+            row.append(float(np.sqrt(np.mean(piece**2))))
+            pieces.append(piece)
+        rms_rows.append((row[0], row[1]))
+
+    quiet = [rms_rows[i // 2][i % 2] < 0.004 for i in range(len(pieces))]
+    voiced = [piece for piece, silent in zip(pieces, quiet, strict=True) if not silent]
+    workers = workers or os.cpu_count() or 1
+    pool = ProcessPoolExecutor(workers) if workers > 1 and len(voiced) > 1 else None
+    try:
+        # map yields in order as results arrive, so progress stays live.
+        found = iter(pool.map(_median_f0, voiced, chunksize=4) if pool else map(_median_f0, voiced))
+        windows: list[Window] = []
+        for second, rms in enumerate(rms_rows):
+            f0 = tuple(None if quiet[2 * second + slot] else next(found) for slot in range(2))
+            windows.append(Window(time=float(second), rms=rms, f0=(f0[0], f0[1])))
+            if on_progress is not None:
+                on_progress(second + 1, total)
+    finally:
+        if pool is not None:
+            pool.shutdown(cancel_futures=True)
     return windows

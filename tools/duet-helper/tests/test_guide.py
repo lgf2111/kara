@@ -110,3 +110,36 @@ def test_bridge_guide_writes_the_score_and_reruns_from_saved_chunks(tmp_path: Pa
     assert (job.directory / "guide.json").read_bytes() == body
     assert started[0][2:4] == ["--reuse", "--output-dir"]
     assert started[0][started[0].index("--guide") + 1] == str(job.directory / "guide.json")
+
+
+def test_unscored_singing_goes_to_the_part_with_the_nearer_note() -> None:
+    notes = [note(1, 0.0, 1.0, 52), note(2, 4.0, 5.0, 76)]
+    # Singing runs on past each part's last note: it is that part, not both.
+    rows = (
+        [(0.1, 0.0, LOW_HZ, None)] * 2 + [(0.0, 0.0, None, None)] + [(0.0, 0.1, None, HIGH_HZ)] * 3
+    )
+    segments = guided_segments(notes, windows(rows), 6.0, [(0.0, 6.0)])
+
+    late = at(segments, 1.5)
+    assert (late.kind, late.voice, late.reason) == ("solo", 1, "unscored")
+    early = at(segments, 3.5)
+    assert (early.kind, early.voice, early.reason) == ("solo", 2, "unscored")
+    assert at(segments, 5.5).voice == 2
+    assert not any(s.kind == "unison" for s in segments)
+
+
+def test_bridge_reuses_a_finished_split_of_the_same_stem(tmp_path: Path) -> None:
+    bridge = Bridge(tmp_path, tmp_path / "unmixx", tmp_path / "jobs")
+    started: list[list[str]] = []
+    bridge._start_process = lambda _job, command, _phase: started.append(command) or True
+
+    first = bridge.start(b"stem")
+    assert len(started) == 1 and first.state == "running"
+    (first.directory / "chunks").mkdir()
+    (first.directory / "chunks" / "meta.json").write_text("{}")
+    (first.directory / "map.json").write_text("{}")
+
+    again = bridge.start(b"stem")
+    assert (again.id, again.state, len(started)) == (first.id, "done", 1)
+    assert bridge.start(b"another stem").id != first.id
+    assert len(started) == 2

@@ -186,8 +186,8 @@ python helper.py --reuse --output-dir ./out --guide guide.json
 
 The score then decides the map: a line only one part sings is that voice's
 solo, a line both parts sing is split by matching each stream's pitch to the
-parts within each model chunk, and sung audio with no note is kept in both
-voices. The bridge takes the same list at `POST /v1/jobs/{id}/guide`.
+parts within each model chunk, and sung audio with no note goes to the part
+whose nearest note is closer, so it is never copied into both voices. The bridge takes the same list at `POST /v1/jobs/{id}/guide`.
 
 ## How the voice map works
 
