@@ -494,6 +494,7 @@ function PagePanel({
     const mounted = mountPanel(slot.current, controller.panelHandlers(), {
       variant: "popup",
       theme,
+      levels: () => controller.levels(),
     });
     panel.current = mounted;
     const stopFlash = controller.onFlash((message) => {

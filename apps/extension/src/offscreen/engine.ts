@@ -32,6 +32,7 @@ import { CACHE_FORMAT_VERSION, type CachedStems } from '../cache/entry.ts';
 import type { CacheStatus } from '../cache/status.ts';
 import { MicRoom } from './mic-room.ts';
 import { startPractice as startPracticeSession, type PracticeHandle } from './practice.ts';
+import { levelBands } from '../audio/levels.ts';
 import {
   StemCacheSession,
   type CacheStart,
@@ -225,6 +226,8 @@ export interface Engine {
   peakHz(hz: number, spread?: number): number | null;
   /** The largest absolute sample at the output, or null without an analyser. */
   peakLevel(): number | null;
+  /** What is being heard now, as the popup visualizer's bars from 0 to 1. */
+  levels(): number[];
   /**
    * Save the backing as a WAV in the key it is currently in: the singing-room
    * case, where the file has to leave the browser.
@@ -615,6 +618,11 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
     dry.connect(analyser);
     wet.connect(analyser);
   }
+  // The visualizer's tap: small and smoothed, and like the analyser it passes nothing on.
+  const meter = new AnalyserNode(context, { fftSize: 512, smoothingTimeConstant: 0.75 });
+  const meterBins = new Uint8Array(meter.frequencyBinCount);
+  dry.connect(meter);
+  wet.connect(meter);
   let routeTarget: 'dry' | 'wet' = route.bypass ? 'dry' : 'wet';
   let routeTurn = 0;
   let routeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2013,6 +2021,11 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
 
     peakLevel,
 
+    levels() {
+      meter.getByteFrequencyData(meterBins);
+      return levelBands(meterBins);
+    },
+
     media(sample) {
       if (stopped) {
         return;
@@ -2106,6 +2119,7 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
       if (analyser !== null) {
         analyser.disconnect();
       }
+      meter.disconnect();
       await context.close();
     },
   };

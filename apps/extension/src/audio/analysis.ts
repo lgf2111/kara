@@ -2,8 +2,8 @@
  * How much of the timeline has had its stems separated.
  *
  * Separation arrives from the start outwards, so the ready part is always one
- * prefix: nought to the frontier. This is the pure half of the progress-bar
- * overlay; `content/analysis-bar.ts` only draws the number.
+ * prefix: nought to the frontier. Nothing draws it since the on-page bar was
+ * removed; its test still holds it to the rule.
  */
 
 /**

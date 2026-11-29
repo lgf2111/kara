@@ -136,6 +136,12 @@ class FakeGainNode {
   disconnect(): void {}
 }
 
+class FakeAnalyserNode {
+  readonly frequencyBinCount = 256;
+  getByteFrequencyData(): void {}
+  disconnect(): void {}
+}
+
 class FakeAudioWorkletNode {
   static instances: FakeAudioWorkletNode[] = [];
   readonly port: {
@@ -398,6 +404,7 @@ describe('starting on a cached video', () => {
     vi.stubGlobal('AudioContext', FakeAudioContext);
     vi.stubGlobal('AudioWorkletNode', FakeAudioWorkletNode);
     vi.stubGlobal('GainNode', FakeGainNode);
+    vi.stubGlobal('AnalyserNode', FakeAnalyserNode);
     vi.stubGlobal('Worker', FakeWorker);
   });
 

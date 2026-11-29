@@ -301,6 +301,8 @@ export function mountPanel(
   options: {
     readonly variant?: PanelVariant;
     readonly theme?: ThemeChoice | null;
+    /** The bars of what is heard now; given, a live visualizer sits above the stems. */
+    readonly levels?: () => Promise<readonly number[] | null>;
   } = {},
 ): Panel {
   const panelId = ++panelSequence;
@@ -1572,8 +1574,47 @@ export function mountPanel(
   );
 
   middle.append(launch, fileBox, loading, controlsRegion, errorBox);
+
+  // The visualizer: bars drawn from the engine's output while the stems are on screen.
+  const readLevels = options.levels;
+  const scope = document.createElement('canvas');
+  scope.className = 'h-10 w-full shrink-0 rounded-md bg-muted text-primary';
+  scope.setAttribute('aria-hidden', 'true');
+  scope.hidden = true;
+  let scopeRunning = readLevels !== undefined;
+  const drawScope = async (): Promise<void> => {
+    if (!scopeRunning || readLevels === undefined) {
+      return;
+    }
+    const bars = scope.hidden ? null : await readLevels().catch(() => null);
+    const ratio = window.devicePixelRatio || 1;
+    const width = Math.round(scope.clientWidth * ratio);
+    const height = Math.round(scope.clientHeight * ratio);
+    const pen = scope.getContext('2d');
+    if (pen !== null && width > 0 && height > 0) {
+      if (scope.width !== width || scope.height !== height) {
+        scope.width = width;
+        scope.height = height;
+      }
+      pen.clearRect(0, 0, width, height);
+      pen.fillStyle = getComputedStyle(scope).color;
+      const step = width / Math.max(1, bars?.length ?? 1);
+      bars?.forEach((level, index) => {
+        const bar = Math.max(ratio, level * (height - 4 * ratio));
+        pen.fillRect(index * step + ratio, height - 2 * ratio - bar, step - 2 * ratio, bar);
+      });
+    }
+    requestAnimationFrame(() => void drawScope());
+  };
+  void drawScope();
+
   // The header, the switch and the knobs stay put above the band.
-  panel.append(top, ...(overlay ? [vocalRow, stems] : []), middle, bottom);
+  panel.append(
+    top,
+    ...(overlay ? [...(readLevels === undefined ? [] : [scope]), vocalRow, stems] : []),
+    middle,
+    bottom,
+  );
   root.append(panel);
 
   /**
@@ -1923,6 +1964,7 @@ export function mountPanel(
     vocalsRow.hidden = view.duetHasVoices;
     if (overlay) {
       stems.hidden = !view.controls;
+      scope.hidden = !view.controls;
     }
 
     beta?.update(view);
@@ -1953,6 +1995,7 @@ export function mountPanel(
     },
 
     destroy() {
+      scopeRunning = false;
       systemDark.removeEventListener('change', paintTheme);
       sizeWatcher.disconnect();
       host.remove();

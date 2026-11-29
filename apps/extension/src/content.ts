@@ -1,4 +1,3 @@
-import { analyzedFraction } from './audio/analysis.ts';
 import { isRunning } from './audio/status.ts';
 import type { DuetMix } from './audio/duet.ts';
 import {
@@ -19,7 +18,6 @@ import {
   normaliseSongAnalysis,
   type SongAnalysis,
 } from './audio/song-analysis.ts';
-import { mountAnalysisBar, type AnalysisBar } from './content/analysis-bar.ts';
 import { panelView, type PanelView } from './content/panel-view.ts';
 import { readSettings, watchSettings } from './settings-store.ts';
 import type { PanelHandlers } from './content/panel.ts';
@@ -119,7 +117,6 @@ interface Mounted {
   readonly player: HTMLElement;
   readonly video: HTMLVideoElement;
   readonly handlers: PanelHandlers;
-  readonly analysisBar: AnalysisBar;
   readonly practiceOverlay: PracticeOverlay;
 }
 
@@ -264,11 +261,6 @@ function refresh(): void {
           warning: mismatchWarning(),
         }),
   );
-  const ready =
-    report !== null && isRunning(report.status) && !inAd
-      ? analyzedFraction(report.analyzedSeconds, report.durationSeconds)
-      : null;
-  mounted?.analysisBar.update(ready);
 }
 
 /** Whether the overlay is on screen, including the end card after a run. */
@@ -617,7 +609,6 @@ function unmount(): void {
       was.video.muted = false;
     }
   }
-  was.analysisBar.destroy();
   sendView(null);
   was.practiceOverlay.destroy();
 }
@@ -700,7 +691,6 @@ function mount(): void {
     player: parts.player,
     video: parts.video,
     handlers,
-    analysisBar: mountAnalysisBar(parts.player),
     practiceOverlay: mountPracticeOverlay(parts.player, {
       onSingAgain: () => {
         singAgain();
@@ -1049,27 +1039,6 @@ for (const event of ['pause', 'play', 'ratechange', 'seeking', 'seeked'] as cons
     true,
   );
 }
-
-// If somebody unmutes the video while the stems are playing, they have asked
-// for the video's own sound. The mute control is the page's, so it wins: the
-// session moves to `original` and the toggle follows, rather than the next
-// tick muting them again.
-document.addEventListener(
-  'volumechange',
-  (fired) => {
-    if (mounted === null || fired.target !== mounted.video || mounted.video.muted) {
-      return;
-    }
-    if (!mutedByUs) {
-      return;
-    }
-    mutedByUs = false;
-    if (running() && report?.mode === 'instrumental') {
-      setMode('original');
-    }
-  },
-  true,
-);
 
 setInterval(() => {
   ensure();

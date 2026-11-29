@@ -199,7 +199,9 @@ export type Command =
    */
   | { readonly type: 'export-backing' }
   /** Send the debug state back, for the popup's copy button. */
-  | { readonly type: 'debug' };
+  | { readonly type: 'debug' }
+  /** Reply with the visualizer's bars, for the open popup. */
+  | { readonly type: 'levels' };
 
 /**
  * Every command's name, as a record rather than a list so that adding one to
@@ -226,6 +228,7 @@ const COMMANDS: Readonly<Record<Command['type'], true>> = {
   key: true,
   media: true,
   debug: true,
+  levels: true,
 };
 
 /** Whether a body is for the audio side, which is the only side that acts. */

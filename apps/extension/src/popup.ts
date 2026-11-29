@@ -112,6 +112,8 @@ export interface PopupController {
   panelHandlers(): PanelHandlers;
   /** Follows the page's one-line notes, such as a finished export. */
   onFlash(listener: (message: string) => void): () => void;
+  /** The visualizer's bars of what is heard now, or null with nothing playing. */
+  levels(): Promise<readonly number[] | null>;
 }
 
 export function createPopupController(): PopupController {
@@ -490,6 +492,12 @@ export function createPopupController(): PopupController {
       return () => {
         flashListeners.delete(listener);
       };
+    },
+    async levels() {
+      const bars: unknown = await chrome.runtime
+        .sendMessage(packet('offscreen', { type: 'levels' }, tabId))
+        .catch(() => null);
+      return Array.isArray(bars) && bars.every((bar) => typeof bar === 'number') ? bars : null;
     },
     setOriginalTrack,
     clearCache: clearStemCacheNow,

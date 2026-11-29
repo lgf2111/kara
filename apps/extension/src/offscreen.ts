@@ -283,6 +283,11 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
     // A report or a request addressed here is nothing to act on.
     return false;
   }
+  if (body.type === 'levels') {
+    // Answered here and at once: the popup asks about thirty times a second.
+    sendResponse(engine?.levels() ?? null);
+    return false;
+  }
   if (body.type === 'stop') {
     accept(body);
     // The service worker waits for this before closing the document, so a
