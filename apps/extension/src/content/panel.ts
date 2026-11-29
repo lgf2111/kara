@@ -1579,7 +1579,7 @@ export function mountPanel(
   // The visualizer: bars drawn from the engine's output while the stems are on screen.
   const readLevels = options.levels;
   const scope = document.createElement('canvas');
-  scope.className = 'h-10 w-full shrink-0 rounded-md bg-muted text-primary';
+  scope.className = 'h-10 w-full shrink-0 rounded-md bg-muted';
   scope.setAttribute('aria-hidden', 'true');
   scope.hidden = true;
   let scopeRunning = readLevels !== undefined;
@@ -1598,11 +1598,13 @@ export function mountPanel(
         scope.height = height;
       }
       pen.clearRect(0, 0, width, height);
-      pen.fillStyle = getComputedStyle(scope).color;
-      const step = width / Math.max(1, bars?.length ?? 1);
+      const count = Math.max(1, bars?.length ?? 1);
+      const step = width / count;
       bars?.forEach((level, index) => {
         const bar = Math.max(ratio, level * (height - 4 * ratio));
-        pen.fillRect(index * step + ratio, height - 2 * ratio - bar, step - 2 * ratio, bar);
+        // Red at the bass through to violet at the treble.
+        pen.fillStyle = `hsl(${String(Math.round((index / count) * 280))} 90% 55%)`;
+        pen.fillRect(index * step + ratio / 2, height - 2 * ratio - bar, step - ratio, bar);
       });
     }
     requestAnimationFrame(() => void drawScope());

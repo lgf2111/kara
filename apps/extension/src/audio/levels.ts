@@ -1,5 +1,5 @@
 /** How many bars the popup's visualizer draws. */
-export const LEVEL_BANDS = 24;
+export const LEVEL_BANDS = 48;
 
 /**
  * An analyser's byte spectrum as `count` bars from 0 to 1, spaced by octave

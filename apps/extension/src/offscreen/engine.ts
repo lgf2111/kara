@@ -619,7 +619,7 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
     wet.connect(analyser);
   }
   // The visualizer's tap: small and smoothed, and like the analyser it passes nothing on.
-  const meter = new AnalyserNode(context, { fftSize: 512, smoothingTimeConstant: 0.75 });
+  const meter = new AnalyserNode(context, { fftSize: 2048, smoothingTimeConstant: 0.75 });
   const meterBins = new Uint8Array(meter.frequencyBinCount);
   dry.connect(meter);
   wet.connect(meter);
