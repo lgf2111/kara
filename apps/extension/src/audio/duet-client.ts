@@ -44,6 +44,14 @@ export function remoteDuetMap(value: unknown): RemoteDuetMap {
   };
 }
 
+/** One score note in song seconds; voice 1 and 2 are the score's two parts. */
+export interface DuetGuideNote {
+  readonly voice: 1 | 2;
+  readonly start: number;
+  readonly end: number;
+  readonly midi: number;
+}
+
 export interface RemoteDuetStatus {
   readonly state: 'running' | 'done' | 'error';
   readonly phase: DuetPhase;
@@ -146,6 +154,17 @@ export class DuetClient {
         method: 'POST',
         headers: this.headers(true),
         body: JSON.stringify({ voice, start, end }),
+      }),
+    );
+  }
+
+  /** Re-render the finished job with the score deciding who sings each line. */
+  async guide(jobId: string, notes: readonly DuetGuideNote[]): Promise<void> {
+    await this.checked(
+      await this.fetchImpl(`${this.config.url}/v1/jobs/${jobId}/guide`, {
+        method: 'POST',
+        headers: this.headers(true),
+        body: JSON.stringify(notes),
       }),
     );
   }

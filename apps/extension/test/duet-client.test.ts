@@ -127,6 +127,22 @@ describe('DuetClient', () => {
     expect(headers(calls[0] as Call)['Content-Type']).toBe('application/json');
   });
 
+  it('posts the score guide as a JSON list of notes', async () => {
+    const { fetch, calls } = fakeFetch([json({ state: 'running' })]);
+    const client = new DuetClient(CONFIG, DECODE, fetch);
+    const notes = [
+      { voice: 1 as const, start: 1, end: 2, midi: 57 },
+      { voice: 2 as const, start: 1, end: 2, midi: 64 },
+    ];
+
+    await client.guide('job-1', notes);
+
+    expect(calls[0]?.url).toBe('http://helper/v1/jobs/job-1/guide');
+    expect(calls[0]?.init?.method).toBe('POST');
+    expect(calls[0]?.init?.body).toBe(JSON.stringify(notes));
+    expect(headers(calls[0] as Call)['Content-Type']).toBe('application/json');
+  });
+
   it('cancels with a POST', async () => {
     const { fetch, calls } = fakeFetch([json({ state: 'error', error: 'cancelled' })]);
     const client = new DuetClient(CONFIG, DECODE, fetch);

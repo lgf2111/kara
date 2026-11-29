@@ -21,6 +21,8 @@
 
 import type { ThemeChoice } from '@kara/ui/theme-mode';
 
+import type { DuetGuideNote } from '../audio/duet-client.ts';
+import type { DuetConfig, DuetMix, DuetStatus } from '../audio/duet.ts';
 import { clampKey, KEY_DEFAULT } from '../audio/key.ts';
 import { mixGains, normaliseMix, type StemMix } from '../audio/stems.ts';
 import { mountPanel, type Panel } from '../content/panel.ts';
@@ -126,6 +128,15 @@ export interface StudioHandle {
    * null when it goes (another song is opening, or this one failed).
    */
   onSong(listener: (song: ReadySong | null) => void): () => void;
+  /**
+   * Splits the vocal into the score's two parts with the local helper; the
+   * two voices then replace the vocals stem until `clearDuet`.
+   */
+  startDuet(config: DuetConfig, guide: readonly DuetGuideNote[]): void;
+  setDuetMix(mix: DuetMix): void;
+  clearDuet(): void;
+  /** Hears every duet status of the song on screen; undefined before one. */
+  onDuet(listener: (duet: DuetStatus | undefined) => void): () => void;
 }
 
 let config: StudioConfig | null = null;
@@ -204,6 +215,7 @@ let generation = 0;
 /** Who wants to know which song is on screen, and the song they were last told. */
 const songListeners = new Set<(song: ReadySong | null) => void>();
 let readySong: ReadySong | null = null;
+const duetListeners = new Set<(duet: DuetStatus | undefined) => void>();
 
 function tellSong(song: ReadySong | null): void {
   if (song === null && readySong === null) {
@@ -755,6 +767,9 @@ async function begin(studio: StudioConfig, source: Source): Promise<void> {
     ...studio.engine,
     onStatus: (next) => {
       report = next;
+      for (const listener of duetListeners) {
+        listener(next.duet);
+      }
       if (next.prepare !== null) {
         setProgress(next.prepare.fraction, next.prepare.stage);
       }
@@ -950,6 +965,19 @@ export function startStudio(settings: StudioConfig): StudioHandle {
       listener(readySong);
       return () => {
         songListeners.delete(listener);
+      };
+    },
+    startDuet: (duetConfig, guide) => {
+      engine?.setDuetConfig(duetConfig);
+      engine?.startDuet(guide);
+    },
+    setDuetMix: (mix) => engine?.setDuetMix(mix),
+    clearDuet: () => engine?.clearDuet(),
+    onDuet: (listener) => {
+      duetListeners.add(listener);
+      listener(report?.duet);
+      return () => {
+        duetListeners.delete(listener);
       };
     },
   };

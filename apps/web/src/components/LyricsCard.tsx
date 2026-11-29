@@ -9,6 +9,7 @@ import { Progress } from '@kara/ui/react/progress';
 import { Textarea } from '@kara/ui/react/textarea';
 
 import type { ReadySong } from '../../../extension/src/studio/core.ts';
+import { DuetSplit } from './DuetSplit.tsx';
 import { ScoreRow } from './ScoreRow.tsx';
 import type { WeightsSummary } from '../studio/weights.ts';
 import { bestFor, pageStorage, type BestScore } from '../practice/best.ts';
@@ -1298,6 +1299,9 @@ export function LyricsCard({ lyrics: connecting }: { readonly lyrics: Promise<Ly
         onScore={setScoreState}
         adjustRequest={adjustRequest}
       />
+      {connection !== null && scoreState.score !== null ? (
+        <DuetSplit connection={connection} score={scoreState.score} choice={choice} />
+      ) : null}
 
       <p role="status" aria-live="polite" className="text-[13px] leading-5 text-foreground empty:hidden">
         {message}

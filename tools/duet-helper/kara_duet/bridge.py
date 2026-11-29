@@ -297,7 +297,7 @@ class Bridge:
             "--unmixx",
             str(self.unmixx),
         ]
-        if not self._start_process(job, command, "guiding"):
+        if not self._start_process(job, command, "mapping"):
             raise RuntimeError("the helper is busy")
 
     def find(self, job_id: str) -> Job | None:

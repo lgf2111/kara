@@ -8,7 +8,7 @@
  * started before the studio is and knows nothing about the engine.
  */
 
-import type { ReadySong } from '../../../extension/src/studio/core.ts';
+import type { ReadySong, StudioHandle } from '../../../extension/src/studio/core.ts';
 import type { Backend } from '../separation/protocol.ts';
 import {
   describeWeights,
@@ -53,6 +53,8 @@ export interface LyricsConnection {
   /** Scales the vocals stem, 0 to 1, on top of the Vocals knob; see the studio's setVocalsGate. */
   setVocalsGate(gate: number): void;
   vocals(): { readonly samples: Float32Array; readonly sampleRate: number } | null;
+  /** The two-voice split with the local helper; see the studio's startDuet. */
+  readonly duet: Pick<StudioHandle, 'startDuet' | 'setDuetMix' | 'clearDuet' | 'onDuet'>;
   /** The lyrics kept with a song, or null. */
   load(songId: string): Promise<SongLyrics | null>;
   /** Keeps lyrics with a song, or removes them with null. False when they were not kept. */

@@ -183,6 +183,18 @@ export const lyrics: LyricsConnection = {
     studio.setVocalsGate(gate);
   },
   vocals: () => studio.vocals(),
+  duet: {
+    startDuet: (config, guide) => {
+      studio.startDuet(config, guide);
+    },
+    setDuetMix: (mix) => {
+      studio.setDuetMix(mix);
+    },
+    clearDuet: () => {
+      studio.clearDuet();
+    },
+    onDuet: (listener) => studio.onDuet(listener),
+  },
   ...lyricsStore(history),
   describeModel: describeLyricsModel,
   scores,

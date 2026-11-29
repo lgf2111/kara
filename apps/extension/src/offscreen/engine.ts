@@ -7,7 +7,7 @@ import SignalsmithStretch, { type StretchNode } from 'signalsmith-stretch';
 
 import { clampKey, KEY_DEFAULT, keyRoute } from '../audio/key.ts';
 import { decodeStereo } from '../audio/decode.ts';
-import { DuetClient } from '../audio/duet-client.ts';
+import { DuetClient, type DuetGuideNote } from '../audio/duet-client.ts';
 import { projectMediaSeconds, tidySample, type MediaSample } from '../audio/media-time.ts';
 import { canFollowTempo, pitchSemitonesForKey } from '../audio/tempo.ts';
 import { FADE_SECONDS, type PlayMode } from '../audio/mix-gain.ts';
@@ -198,8 +198,11 @@ export interface Engine {
   setMix(mix: StemMix): void;
   setKey(semitones: number): void;
   media(sample: MediaSample): void;
-  /** Begin the opt-in second pass against the local helper. */
-  startDuet(): void;
+  /**
+   * Begin the opt-in second pass against the local helper. With a score's
+   * two parts, the helper re-renders its map from them once the split is done.
+   */
+  startDuet(guide?: readonly DuetGuideNote[]): void;
   /** Replace the saved helper connection, for the next Duet start. */
   setDuetConfig(config: DuetConfig): void;
   setDuetMix(mix: DuetMix): void;
@@ -541,6 +544,8 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
   let duetTimer: ReturnType<typeof setTimeout> | null = null;
   /** The complete cache entry for this song, or null when it has none. */
   let duetCacheKey: string | null = null;
+  // The score to send once the helper's own split is done; null once sent.
+  let duetGuide: readonly DuetGuideNote[] | null = null;
   /** The vocal stem, kept as mono so it can be uploaded for the second pass. */
   let vocalsMono: Float32Array | null = null;
   /** The opt-in practice desk, or null when nobody has asked for it. */
@@ -973,6 +978,14 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
       if (status.state === 'error') {
         throw new Error(status.error ?? 'the helper stopped');
       }
+      if (status.state === 'done' && duetGuide !== null) {
+        const guide = duetGuide;
+        duetGuide = null;
+        await duetClient.guide(duetJobId, guide);
+        setDuet({ detail: duetPhaseLabel('mapping') });
+        scheduleDuetPoll(500);
+        return;
+      }
       if (status.state === 'done') {
         await loadDuetResult();
         return;
@@ -996,11 +1009,12 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
     }, delay);
   }
 
-  const startDuet = (): void => {
+  const startDuet = (guide?: readonly DuetGuideNote[]): void => {
     void (async () => {
       if (duet.state === 'preparing') {
         return;
       }
+      duetGuide = guide !== undefined && guide.length > 0 ? guide : null;
       if (vocalsMono === null || stemEnd < sampleCount) {
         setDuet({ state: 'error', detail: 'Wait for karaoke to finish preparing.' });
         return;
@@ -1010,7 +1024,9 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
         // network, and no token needed. This comes before the token check on
         // purpose, so a replay works while the helper is not running.
         duetCacheKey = await cacheSession.duetEntryKey();
-        const cached = await cacheSession.readCachedDuet();
+        // shortcut: the sidecar does not record whether a score guided it, so
+        // a guided start always asks the helper; store that flag if it matters.
+        const cached = duetGuide === null ? await cacheSession.readCachedDuet() : null;
         if (cached !== null && cached.frames === sampleCount) {
           playDuetPair(cached.voice1, cached.voice2);
           setDuet({
@@ -1101,6 +1117,7 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
     duetClient = null;
     duetActive = false;
     duetCacheKey = null;
+    duetGuide = null;
     toPlayer({ type: 'duet-clear' });
     duet = IDLE_DUET;
     sendMix();
