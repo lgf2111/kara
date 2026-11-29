@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kara extension debug</title>
+    <style>
+      body {
+        margin: 2rem auto;
+        max-width: 48rem;
+        font: 14px/1.5 system-ui, sans-serif;
+      }
+      #stage {
+        background: #111;
+        line-height: 0;
+      }
+      video {
+        width: 100%;
+        background: #111;
+      }
+      pre {
+        background: #f4f4f5;
+        padding: 0.75rem;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Kara extension debug</h1>
+    <p>
+      The same audio engine the offscreen document runs, fed from a local fixture instead of a
+      stream the page reported. Synthesise one with
+      <code>node scripts/spike/make-fixtures.mjs</code>; nothing is fetched from anywhere and
+      nothing leaves this machine. The fixture's video plays untouched while the engine reads,
+      decodes and separates the same track; once it is ready the video mutes and the stems play
+      at its clock position. Switch the mode to hear the original sound again.
+      The tone fixture's frequency is known, so the key can be measured off it.
+    </p>
+    <div id="stage">
+      <video id="video" controls playsinline></video>
+    </div>
+    <p>
+      <button id="start" type="button">Start</button>
+      <button id="mode" type="button">Switch mode</button>
+      <button id="hold" type="button">Pause/play</button>
+      <button id="seek" type="button">Seek +5s</button>
+      <button id="rate-fast" type="button">Speed 1.5×</button>
+      <button id="key-down" type="button">Key −1</button>
+      <button id="key-up" type="button">Key +1</button>
+      <button id="stop" type="button">Stop</button>
+    </p>
+    <p>
+      What a Playwright run asserts on: <code>__karaDebug.progress()</code> never goes backwards
+      and ends <code>ready</code>; <code>__karaDebug.mediaSeconds()</code> tracks the fixture's
+      clock once the toggle is on, and a seek moves it to the new place;
+      <code>__karaDebug.dominantHz()</code> before and after a transpose should differ by
+      <code>2 ** (semitones / 12)</code>.
+    </p>
+    <p id="status">idle</p>
+    <pre id="metrics"></pre>
+    <script type="module" src="/src/debug-page.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+/*
+ * The proof root's stylesheet.
+ *
+ * The panel ships only its own recipe slice, because the content bundle has a
+ * 120 kB budget. The proof root is not the panel: it holds one example of each
+ * shared shadcn recipe and measures the design system's promises (40 px
+ * buttons, 36 px targets, the ring and the shadow). It therefore scans the
+ * whole shared library on top of the panel stylesheet.
+ *
+ * This file is only read by the harness build; the content build never sees it.
+ */
+@import "../src/ui/panel.tw.css";
+
+@source "../../../packages/ui/src/recipes.ts";
+
+/* The proof root checks that these utilities resolve inside a closed root. No
+   panel element uses them, so they are named here rather than in the panel's
+   own sheet, which ships on every page the panel is shown on. */
+@source inline("shadow ring ring-ring");

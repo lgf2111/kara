@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "vite.config.ts",
+    "test",
+    "src/worklets/audio-worklet.d.ts",
+    "src/signalsmith-stretch.d.ts"
+  ]
+}

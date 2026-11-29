@@ -1,0 +1,96 @@
+/*
+ * Kara's one token source. The light palette is Lilac Daylight, the default for
+ * an ordinary document; the dark palette is Graphite. Both are copied verbatim
+ * from docs/redesign/palette-lilac.md.
+ *
+ * An ordinary page follows the system setting until it carries a class on
+ * <html>: `.dark` forces Graphite, `.light` forces Lilac Daylight, and either
+ * one beats the system (see the media query below). The site and the popup set
+ * that class from the person's saved choice, in packages/ui/src/theme-mode.ts.
+ *
+ * `:host` is the panel's closed shadow root. It defaults to Graphite, and the
+ * panel puts `.light` on its own root element when the person's choice (or the
+ * system, when they have not chosen) is light. The same two blocks serve both,
+ * so the panel has no palette of its own to drift.
+ */
+:root,
+.light {
+  --background: #f6f5fb;
+  --foreground: #1c1930;
+  --card: #ffffff;
+  --card-foreground: #1c1930;
+  --popover: #ffffff;
+  --popover-foreground: #1c1930;
+  --primary: #5a3fd6;
+  --primary-foreground: #ffffff;
+  --secondary: #ebe9f5;
+  --secondary-foreground: #1c1930;
+  --muted: #efedf7;
+  --muted-foreground: #5d5876;
+  --accent: #e8e4fb;
+  --accent-foreground: #1c1930;
+  --destructive: #c22a3c;
+  --border: #dcd9e8;
+  --input: #8a84b0;
+  --ring: #5a3fd6;
+  --success: #147a49;
+  --radius: 0.625rem;
+  color-scheme: light;
+}
+
+/* Graphite. The panel's default; a page wears it when it asks with .dark, or
+   when the system asks for it. */
+.dark,
+:host {
+  --background: #121314;
+  --foreground: #ededee;
+  --card: #1a1b1d;
+  --card-foreground: #ededee;
+  --popover: #1a1b1d;
+  --popover-foreground: #ededee;
+  --primary: #f1f1f2;
+  --primary-foreground: #141516;
+  --secondary: #25272a;
+  --secondary-foreground: #ededee;
+  --muted: #202224;
+  --muted-foreground: #a3a4aa;
+  --accent: #2a2c30;
+  --accent-foreground: #ededee;
+  --destructive: #ff7a7a;
+  --border: #2e3034;
+  --input: #3d4045;
+  --ring: #c9cacf;
+  --success: #4fd48f;
+  --radius: 0.625rem;
+  color-scheme: dark;
+}
+
+/* An ordinary page follows the system setting, unless <html> says .light. The
+   panel is not affected: :root never matches inside a shadow root, so the
+   panel's build drops this block (apps/extension/shadow-css.ts) and the panel
+   follows the system in script instead. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --background: #121314;
+    --foreground: #ededee;
+    --card: #1a1b1d;
+    --card-foreground: #ededee;
+    --popover: #1a1b1d;
+    --popover-foreground: #ededee;
+    --primary: #f1f1f2;
+    --primary-foreground: #141516;
+    --secondary: #25272a;
+    --secondary-foreground: #ededee;
+    --muted: #202224;
+    --muted-foreground: #a3a4aa;
+    --accent: #2a2c30;
+    --accent-foreground: #ededee;
+    --destructive: #ff7a7a;
+    --border: #2e3034;
+    --input: #3d4045;
+    --ring: #c9cacf;
+    --success: #4fd48f;
+    --radius: 0.625rem;
+    color-scheme: dark;
+  }
+}

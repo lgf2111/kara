@@ -1,0 +1,13 @@
+/*
+ * The lean Tailwind preset for the in-page panel: theme and utilities, no
+ * document preflight. A closed shadow root has no html, body, headings or lists
+ * to reset, so the panel brings its own small reset instead.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+/* Only the sources its consumer names. Automatic detection would otherwise
+   pull every popup and harness class into the in-page panel's sheet, which is
+   parsed on each page it is shown on and has a budget. */
+@tailwind utilities source(none);
+@import "./theme.css" layer(base);
+@import "./tailwind-tokens.css";

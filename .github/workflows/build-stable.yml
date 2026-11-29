@@ -1,0 +1,59 @@
+name: build-stable
+
+# The one place the stable edition is built and zipped. A tagged release
+# (release.yml) and the rolling one (publish-stable.yml) both call it, so the
+# zip is made the same way whichever path asked for it.
+#
+# This workflow holds no secret and cannot publish. It leaves kara-stable.zip
+# as a run artifact, and the caller decides where that goes.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to build. Empty means the commit that started the run.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Fetch the separation weights
+        run: node scripts/spike/models.mjs fetch htdemucs-web
+      - name: Build the stable edition
+        run: pnpm --filter @kara/extension build:stable
+      - name: Package with the manifest at the root
+        run: |
+          cd apps/extension/dist
+          # The debug page is for development; it does not belong in a package.
+          rm -rf test
+          cp "$GITHUB_WORKSPACE/docs/install.txt" INSTALL.txt
+          # The weights are redistributed, so their licences travel with them.
+          cp "$GITHUB_WORKSPACE/NOTICE" "$GITHUB_WORKSPACE/LICENSE" .
+          zip -qr "$GITHUB_WORKSPACE/kara-stable.zip" .
+      - name: Check what was packaged
+        run: |
+          unzip -l kara-stable.zip | head -20
+          test -f apps/extension/dist/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kara-stable
+          path: kara-stable.zip
+          if-no-files-found: error
+          retention-days: 1
+          # The weights inside are already compressed; zipping the zip again
+          # only costs time.
+          compression-level: 0

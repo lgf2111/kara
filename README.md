@@ -1,66 +1,125 @@
 # Kara
 
 _Kara_ as in "empty", as in karaoke. Take the vocal out of a song, change its key and sing along to the
-backing. Made for the singers of Vocalist Insight, and anyone else who wants it.
+backing. Kara Studio does it for a file you own; the Chrome extension does it for
+the audio of a video you are watching.
 
-Everything runs on your own computer. There is no account and no server that sees your music, and
-nothing is uploaded.
+Everything runs on your machine. The web app and extension do their work in the browser; the
+optional audio helper and the opt-in duet helper are local loopback processes. There is no remote server that sees your music.
 
-## Two ways to use it
+## Where we stand
 
-**On the web, with a file you own.** Open [kara.leeguanfeng.com](https://kara.leeguanfeng.com), drop in a
-song from your own folder, and Kara Studio separates it in your browser. Set each part's level, change the
-key, play the mix and save the backing as a WAV file.
+The website is Kara Studio: pick a song from your own folder, separate it with htdemucs in the
+browser, then use the same panel as the extension. The singer is out from the start, and the
+**Play the original track** switch brings the song back as released. Sliders (knobs over a video)
+set the vocal and the drums, bass and other stems, the key moves up or down, and **Save audio**
+writes the mix as a WAV. Paste a song's lyrics and the **Lyrics** card lights each line as it is
+sung, matched to the separated vocal on the device (English and Chinese lyrics; other text gets rough timing).
+The site's main button, **Download the extension**, fetches the
+latest release, and `/extension/` is the install guide.
 
-**In Chrome, over YouTube.** The extension adds the same vocal switch, key change and mixer to the video you
-are already watching, so you can sing to the backing track.
+The Chrome extension puts that panel over a video on any site you allow. It knows no site by
+itself: its **Audio source** page says where the audio comes from, either a local helper on
+`127.0.0.1` (recommended; it can also do the separation), your own rules, or a file you choose.
+The website has setup guides for particular sites. The website, the toolbar popup and the panel are Lilac Daylight and follow the
+system setting to Graphite; the popup's light/dark toggle sets the panel too. **Duet (beta)** is an
+opt-in second pass: a native local helper splits the vocal stem into two voices, with panel
+calibration for the hard lines.
 
-## Install the Chrome extension
+## The rules this project holds itself to
 
-[**Download kara-stable.zip**](https://github.com/lgf2111/kara/releases/latest/download/kara-stable.zip)
-(about 90 MB, because the separation model is inside it). It works in Chrome 116 or newer, and in Edge and Brave.
+These are not preferences. They are enforced in code, in tests and in CI.
 
-Kara is not in the Chrome Web Store, so Chrome loads it from a folder:
+1. **The audio comes from you, on your own machine.** The web app takes a file from your own
+   device. The extension takes audio from a source you set up: a file, a helper you run, or a
+   rule you write. Either way it is processed locally: nothing is uploaded anywhere, and nothing is
+   redistributed.
+2. **Your audio never leaves your device.** Decoding, separation, transcription and playback all
+   happen in the browser. The audio helper and the opt-in duet helper are loopback processes on `127.0.0.1`; no audio is
+   uploaded to a remote origin. The page may only talk to its own origin: `connect-src 'self'` in
+   the Content-Security-Policy, with no code that uploads audio anywhere.
+3. **No copyrighted material in this repository**, or on the deployed site. Test
+   fixtures are synthesised with ffmpeg, or carry a clear licence. A CI guard fails the build if
+   audio, video or model weights are ever committed.
+4. **Exports carry no audio.** What you share with a friend is a recipe: a fingerprint, timings and
+   settings. Your friend plays their own copy of the song. Lyric text is excluded by default and
+   including it is a labelled opt-in at export time.
 
-1. Unzip it somewhere permanent, for example `Documents/Kara`. Chrome reads the extension from this folder
-   every time it starts, so do not move or delete it.
-2. Open `chrome://extensions` in the address bar.
-3. Turn on **Developer mode** (top right). It has to stay on.
-4. Click **Load unpacked** and choose the folder that has `manifest.json` directly inside it.
+Kara helps you sing the music you already own. It is not a way to acquire music.
 
-The same steps, with a bit more detail, are at
-[kara.leeguanfeng.com/extension](https://kara.leeguanfeng.com/extension/).
+## Getting started
 
-### Using it
+Requires Node 24 or newer and pnpm 12.
 
-1. Open a YouTube video and press **Start karaoke** in the panel at the bottom left of the player.
-2. Wait for the bar. A four-minute song takes a minute or two with a GPU, longer without.
-3. Switch to **Instrumental**. Each part has its own level, mute and solo.
-4. Move the key up or down to fit your voice.
-5. Press **Download** to save what you are hearing as a WAV, in the key it is playing in.
+```sh
+pnpm install
+pnpm run hooks:install   # commit-msg hook, see below
+pnpm run dev             # http://localhost:5173
+```
 
-### Updating
+The opt-in duet helper is separate and needs Python 3.12; see
+[tools/duet-helper/README.md](tools/duet-helper/README.md).
 
-There are no automatic updates. To take a new version, download the latest zip, unzip it over the old
-folder and press reload on Kara's card in `chrome://extensions`.
+## Install the extension
 
-## Privacy
+The extension is not on a store. Every tagged release is a zip built by CI with
+the separation weights inside it:
 
-Audio is decoded, separated and played on your machine. The website's security policy lets the page talk to
-its own origin only, so there is nothing for it to upload to. What you share with a friend is a recipe of
-timings and settings, never audio.
+1. Download `kara-stable.zip` from [Releases](https://github.com/lgf2111/kara/releases/latest).
+2. Unzip it somewhere permanent — Chrome loads the extension from that folder.
+3. `chrome://extensions` → Developer mode → **Load unpacked** → that folder.
 
-## What Kara is not
+The release build is the **stable edition**: karaoke only, no Duet helper and no
+microphone practice scoring. Its only loopback permission is the optional one for
+the audio helper, asked for when you press Test. The duet features are still in
+the source and are built by `pnpm --filter @kara/extension build:unpacked`
+(the full edition), which is not released.
 
-Kara helps you sing the music you already own or are already playing. It is not a way to acquire music, and
-it does not host, store or redistribute any.
+## Commands
 
-## Licences
+| Command                  | What it does                                               |
+| ------------------------ | ---------------------------------------------------------- |
+| `pnpm run dev`           | Vite dev server for `apps/web`                             |
+| `pnpm run build`         | Production build of every package that has one             |
+| `pnpm run lint`          | ESLint over the workspace                                  |
+| `pnpm run typecheck`     | `tsc --noEmit` per package, including the Node scripts     |
+| `pnpm run test`          | Vitest, once                                               |
+| `pnpm run check:media`   | Fails if the index tracks media, weights or anything big    |
+| `pnpm run check:attribution` | Fails if commits or files name the tools behind them    |
+| `pnpm run verify`        | All of the above, in CI order                              |
+| `pnpm --filter @kara/extension build` | Unpacked extension shell; weights if `models/` is present |
+| `pnpm --filter @kara/extension build:unpacked` | Extension with weights; fails if they are missing |
+| `cd tools/duet-helper && python -m pytest` | Duet helper unit tests                    |
+| `cd tools/duet-helper && python -m ruff check kara_duet tests` | Duet helper lint |
+| `python tools/duet-helper/bridge.py` | Local duet bridge; see `tools/duet-helper/README.md` |
 
-The package contains the htdemucs separation model. Its licence and the other notices are in the `NOTICE`
-and `LICENSE` files inside the zip.
+## Repository layout
 
-## Problems
+```
+apps/web          static site: Kara Studio and the extension install page, all processing in the browser
+packages/ui       shared theme (Lilac Daylight, Graphite), shadcn recipes and components
+apps/extension    Chrome extension: audio sources, separation, mixer, duet UI
+tools/duet-helper native UNMIXX + calibrated voice map + local bridge
+scripts           repo guards, run locally and in CI
+docs/DESIGN.md    architecture, data model, recipe format, legal rationale
+docs/browser-support.md  what runs in which browser, and the Safari workarounds
+docs/deploy.md    how the site is deployed, and the extension artifact
+.github/workflows CI: web/extension checks, guards, helper tests, packaged extension
+.githooks         tracked git hooks
+```
 
-Open an [issue](https://github.com/lgf2111/kara/issues) and say what you did, what you expected and what
-happened. Your browser and version help.
+## Commits
+
+Commits say what changed, not which tools were involved: no co-authorship trailers, no tool names,
+in messages or in code. `pnpm run hooks:install` points `core.hooksPath` at `.githooks`, which
+rejects such a message before it is written, and the `guards` job in CI checks the whole pull
+request range.
+
+Conventional commits, straight to `main`. Before pushing, run `pnpm run verify` and, if the duet
+helper changed, its checks (`ruff` and `pytest` under `tools/duet-helper`). Leave `main` green.
+
+## Licence
+
+The source is MIT; see [LICENSE](LICENSE). The weights and libraries that ship inside a release
+package carry their own terms — mostly MIT, plus the non-commercial UNMIXX checkpoint that the
+optional duet helper fetches and never redistributes. [NOTICE](NOTICE) lists them one by one.

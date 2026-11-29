@@ -1,0 +1,45 @@
+@import "@kara/ui/tailwind.css";
+
+/* Utilities are generated from the popup's own tree and the shared recipes.
+   The React components in @kara/ui already name themselves through the
+   package's tailwind.css, so this is only the surface that uses them. */
+@source "./";
+@source "../popup.ts";
+
+@theme {
+  /* Geist when a page has it, the system sans when it does not. The popup is
+     an extension page, so it never fetches a font. */
+  --font-sans:
+    "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
+    sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    width: 320px;
+    min-height: 1px;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  :focus-visible {
+    outline: none;
+  }
+}

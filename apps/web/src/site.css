@@ -1,0 +1,346 @@
+/*
+ * The website's only stylesheet. The theme, the recipes and the React
+ * components all come from @kara/ui; this file adds the page's own scale and
+ * the browser surfaces the components do not reach.
+ */
+@import "@fontsource-variable/geist";
+@import "@kara/ui/tailwind.css";
+
+@theme {
+  --font-sans:
+    "Geist Variable", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    accent-color: var(--primary);
+  }
+
+  body {
+    min-height: 100vh;
+    margin: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* The theme's own selection colour, not the browser's blue. */
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  /* Plain links do not wear the Button recipe, so they get the ring here.
+     The components' outline-none keeps their own ring on top. */
+  a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* These read the engine's own hidden attributes and write the page's shape.
+   They sit outside Tailwind's layers so a utility on the same element (the
+   intro's `flex`, the grid's `grid`) cannot keep a section on screen after
+   core.ts has said it is hidden. */
+/* A chosen file turns the hero into a header: the selling paragraph and the
+   download row have done their job, and the studio takes the page. */
+.studio-hero:has(#drop[hidden]) .file-card,
+.studio-hero:has(#status[data-kind="error"]) .file-card {
+  grid-column: 1 / -1;
+}
+
+.studio-hero:has(#drop[hidden]) .hero-lede,
+.studio-hero:has(#drop[hidden]) .hero-cta,
+.studio-hero:has(#status[data-kind="error"]) .hero-lede,
+.studio-hero:has(#status[data-kind="error"]) .hero-cta {
+  display: none;
+}
+
+.studio-hero:has(#drop[hidden]) h1,
+.studio-hero:has(#status[data-kind="error"]) h1 {
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+.studio-hero:has(#drop[hidden]),
+.studio-hero:has(#status[data-kind="error"]) {
+  padding-block: 24px;
+}
+
+@media (min-width: 1024px) {
+  .studio-hero:has(#drop[hidden]),
+  .studio-hero:has(#status[data-kind="error"]) {
+    padding-block: 32px;
+  }
+
+  .studio-hero:has(#drop[hidden]) h1,
+  .studio-hero:has(#status[data-kind="error"]) h1 {
+    font-size: 32px;
+  }
+}
+
+.file-card:has(#drop[hidden]) .file-intro {
+  display: none;
+}
+
+.file-card:has(#status[data-kind="error"]) .file-intro {
+  display: none;
+}
+
+.studio-body:has(#status[data-kind="error"]) #drop {
+  display: none;
+}
+
+.error-actions {
+  display: none;
+}
+
+#status[data-kind="error"] + .error-actions {
+  display: flex;
+}
+
+/* The lyrics card sits under the transport, beside the mixer, once there is
+   room for two columns; on a phone it follows the transport. */
+@media (min-width: 1024px) {
+  .studio > .lyrics-card {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+/* The sweep over the words of the lit lyric line. --fill (0 to 1) is set per
+   word each frame; the edge is feathered so it reads as a wipe, not a step. */
+.lyrics-card [data-line][data-state='current'] {
+  --word-on: var(--primary-foreground);
+  --word-off: color-mix(in oklab, var(--primary-foreground) 72%, transparent);
+}
+.lyrics-card [data-line][data-state='current'][data-singer='both'] {
+  --word-on: var(--accent-foreground);
+  --word-off: color-mix(in oklab, var(--accent-foreground) 72%, transparent);
+}
+.lyric-word {
+  --fill: 0;
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    var(--word-on) calc(var(--fill) * 112% - 12%),
+    var(--word-off) calc(var(--fill) * 112%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* Who sings what. B is the theme's own green; A and Both are that same colour
+   turned round the hue wheel, a third of the way each way, and a little
+   darker on the light theme so each reads on the lit line's highlight, so the three keep
+   their distance from each other in the light and the dark theme alike, and
+   from the grey of the words not yet sung. The words are never the only cue:
+   the legend and the badge say the letters, and the other part's words are
+   underlined with dots. */
+.lyrics-card,
+.practice-view {
+  --part-a: oklch(from var(--success) calc(l - 0.08 * clamp(0, (0.7 - l) * 10, 1)) c calc(h + 100));
+  --part-b: oklch(from var(--success) calc(l - 0.08 * clamp(0, (0.7 - l) * 10, 1)) c h);
+  --part-both: oklch(from var(--success) calc(l - 0.08 * clamp(0, (0.7 - l) * 10, 1)) c calc(h - 100));
+}
+.lyrics-card [data-seg='A'] {
+  --seg: var(--part-a);
+}
+.lyrics-card [data-seg='B'] {
+  --seg: var(--part-b);
+}
+.lyrics-card [data-seg='both'] {
+  --seg: var(--part-both);
+}
+.lyrics-card [data-line]:not([data-state='current']) .lyric-seg {
+  color: var(--seg);
+  font-weight: 500;
+}
+.lyrics-card [data-seg='B'],
+.lyrics-card [data-seg='both'] {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--seg);
+  text-underline-offset: 4px;
+}
+.lyrics-card [data-seg='both'] {
+  text-decoration-style: solid;
+  text-decoration-thickness: 1px;
+}
+
+/* A lit line with two singers in it is read in their colours on a quiet
+   highlight; a lit line of one singer keeps the highlight in that colour. */
+.lyrics-card [data-pill][data-mixed='true'] {
+  background-color: var(--accent);
+}
+.lyrics-card [data-line][data-state='current'][data-mixed='true'] .lyric-seg {
+  color: var(--seg);
+}
+.lyrics-card [data-line][data-state='current'][data-mixed='true'] .lyric-word {
+  --word-on: var(--seg);
+  --word-off: color-mix(in oklab, var(--seg) 70%, var(--accent));
+}
+
+.lyric-swatch {
+  display: inline-flex;
+  min-width: 1.5rem;
+  height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.375rem;
+  padding-inline: 0.25rem;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--card);
+}
+
+/* The bar on the side of a duet line: straight, inset from the corners, so a
+   rounded row does not bend it, and the same on a line that wraps. */
+.lyric-bar {
+  position: relative;
+  padding-left: 1.25rem;
+}
+.lyric-bar::before {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  width: 4px;
+  border-radius: 1px;
+  background: transparent;
+}
+.lyrics-card [data-singer='A'] > .lyric-bar::before {
+  background: var(--part-a);
+}
+.lyrics-card [data-singer='B'] > .lyric-bar::before {
+  background: var(--part-b);
+}
+.lyrics-card [data-singer='both'] > .lyric-bar::before {
+  background: var(--part-both);
+}
+
+/* Practice. The two slots are filled by the lyrics card; empty, they take no
+   room in the studio's grid. While practising, the practice screen takes the
+   whole card and everything else in it steps aside. */
+#practiceStage:empty,
+#practiceEntry:empty {
+  display: none;
+}
+
+#practiceStage {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+#mixer[data-practice] > :not(#practiceStage),
+.studio-body:has(#mixer[data-practice]) > #status,
+.studio-body:has(#mixer[data-practice]) > #history,
+.studio-body:has(#mixer[data-practice]) > #notice,
+.studio-hero:has(#mixer[data-practice]) > div:first-child {
+  display: none;
+}
+
+.studio-hero:has(#mixer[data-practice]) {
+  padding-block: 16px;
+}
+
+/* On a phone the card's own padding is most of the room the lane has. */
+@media (max-width: 640px) {
+  .studio-body:has(#mixer[data-practice]) {
+    padding: 12px;
+  }
+}
+
+.practice-view,
+.practice-loading {
+  min-height: 420px;
+}
+
+/* The lane keeps one height in every phase, so nothing jumps when it starts. */
+.practice-lane {
+  height: clamp(220px, 42vh, 340px);
+  background: var(--muted);
+}
+
+.practice-stage {
+  min-height: clamp(220px, 42vh, 340px);
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .practice-view,
+  .practice-loading {
+    min-height: 0;
+  }
+
+  .practice-lane {
+    height: max(140px, calc(100vh - 230px));
+  }
+
+  .practice-stage {
+    min-height: 0;
+  }
+}
+
+.practice-meter {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.practice-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+  transform: scaleX(0.02);
+  transform-origin: left center;
+}
+
+.practice-chips {
+  scrollbar-width: thin;
+}
+
+.practice-count {
+  color: var(--foreground);
+  text-shadow: 0 0 24px var(--card);
+  animation: practice-beat 800ms ease-out both;
+}
+
+@keyframes practice-beat {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-count {
+    animation: none;
+  }
+}

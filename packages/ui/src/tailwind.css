@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "./theme.css";
+@import "./tailwind-tokens.css";
+
+/* The components and their recipes live in this package, outside the app that
+   imports the preset, so name them for Tailwind's scanner. */
+@source "./react";
+@source "./recipes.ts";
+@source "./recipes-react.ts";
+
+/* The indeterminate progress bar travels across its track. A named keyframe
+   keeps the utility in the component readable; the utility itself turns the
+   animation off under prefers-reduced-motion. */
+@keyframes kara-progress {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}

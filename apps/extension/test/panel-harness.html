@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The extension's own policy. Nothing here is allowed to load from
+         anywhere else, and no style-src is set, which matches Chrome's
+         default for an extension page. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+    />
+    <title>Kara panel harness</title>
+    <style>
+      /* Some sites set their root to 10px. Everything below is in px so the
+         harness page itself stays readable while the panel is measured under
+         that root size. */
+      html {
+        font-size: 10px;
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+        background: #121314;
+        color: #ededee;
+        font: 14px/1.4 system-ui, sans-serif;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      p {
+        margin: 0 0 16px;
+        color: #a3a4aa;
+        font-size: 13px;
+      }
+      .proof {
+        display: block;
+        width: 640px;
+        margin-bottom: 24px;
+        padding: 16px;
+        background: #1a1b1d;
+        border: 1px solid #2e3034;
+      }
+      .stage {
+        position: relative;
+        overflow: hidden;
+        margin-bottom: 24px;
+        border: 1px solid #2e3034;
+        background: linear-gradient(135deg, #2a2c30, #121314 60%, #25272a);
+      }
+      .stage[data-player='640x360'] {
+        width: 640px;
+        height: 360px;
+      }
+      .stage[data-player='854x480'] {
+        width: 854px;
+        height: 480px;
+      }
+      /* The owner's watch-page player: a bright, busy picture behind the card,
+         so the screenshot says whether the panel still reads over video. */
+      .stage[data-player='693x390'] {
+        width: 693px;
+        height: 390px;
+        background:
+          radial-gradient(circle at 18% 22%, #ffe066 0 34px, #ffd43b 34px 58px, transparent 59px),
+          radial-gradient(circle at 78% 34%, #63e6be 0 46px, transparent 47px),
+          radial-gradient(circle at 55% 78%, #ff8787 0 60px, transparent 61px),
+          repeating-linear-gradient(
+            135deg,
+            #4dabf7 0 28px,
+            #f783ac 28px 56px,
+            #ffd43b 56px 84px,
+            #69db7c 84px 112px
+          );
+      }
+      .stage[data-player='560x315'] {
+        width: 560px;
+        height: 315px;
+      }
+      .stage[data-player='480x270'] {
+        width: 480px;
+        height: 270px;
+      }
+      .stage[data-player='854x720'] {
+        width: 854px;
+        height: 640px;
+      }
+      .stage-label {
+        position: absolute;
+        top: 6px;
+        left: 8px;
+        color: rgb(255 255 255 / 55%);
+        font-size: 12px;
+        letter-spacing: 0.02em;
+      }
+      .stage::after {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 48px;
+        background: linear-gradient(transparent, rgb(0 0 0 / 70%));
+        content: '';
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Kara panel harness</h1>
+    <p>
+      Every real panel state at both player sizes, the press and guide states on a taller proof
+      stage, plus a second closed root built from the same compiled stylesheet for the Tailwind
+      and token checks.
+    </p>
+    <div class="proof" id="proof-slot"></div>
+    <div id="stages"></div>
+    <script type="module" src="/test/panel-harness.js"></script>
+  </body>
+</html>

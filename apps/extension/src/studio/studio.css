@@ -1,0 +1,481 @@
+/*
+ * Kara Studio's frame, shared by the website's page and the extension's own
+ * tab. The page around it comes from the app; this file only covers the
+ * furniture the engine drives: the drop zone, the progress bar, the transport,
+ * the waveform and the grid the wide panel lays itself into.
+ *
+ * Every colour is a token from @kara/ui's theme.css, which both pages load:
+ * Lilac Daylight by default, Graphite when the system or the page's toggle
+ * asks for dark. The mixer follows the page: studio/core.ts hands the panel's
+ * closed root the page's choice. The waveform's well stays Graphite in both,
+ * because the canvas is drawn with the dark tokens.
+ */
+[hidden] {
+  display: none !important;
+}
+
+/* Layout for the extension's standalone tab. The website has #root between
+   body and main, so none of this reaches the site's page. */
+body:has(> main) {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font: 500 14px/1.5 'Geist Variable', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+}
+
+body > main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 1040px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 32px 32px 48px;
+}
+
+body > main > .top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+body > main .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body > main .brand-glyph {
+  display: flex;
+  color: var(--primary);
+}
+
+body > main > .top h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+}
+
+body > main .tagline {
+  margin: 0;
+  text-wrap: balance;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 24px;
+}
+
+/* The extension's own plain buttons: the site uses the shared recipes instead. */
+body > main #choose {
+  height: 40px;
+  margin-top: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+body > main #choose:hover {
+  border-color: var(--input);
+  background: var(--accent);
+}
+
+body > main #choose:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The drop zone. It is a target for the engine's drag listeners; the button
+   inside it is the pointer path. */
+#drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 32px 24px;
+  border: 1px dashed var(--input);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  text-align: center;
+  transition:
+    border-color 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+#drop[data-over='true'] {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+
+#drop .drop-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted-foreground);
+}
+
+#drop strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+#drop > span {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Only the website's drop zone has this: where a song from a streaming
+   service stands. */
+#drop .drop-note {
+  max-width: 46ch;
+  margin: 10px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-wrap: pretty;
+}
+
+/* A line about the browser rather than the song: the page learns it before
+   the first byte, so it is said before a file is chosen. */
+#notice {
+  margin: 0 0 16px;
+  padding: 12px 14px 12px 40px;
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+#notice::before {
+  content: '!';
+  position: absolute;
+  top: 13px;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--muted-foreground);
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+#working {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#fileName {
+  color: var(--foreground);
+}
+
+.bar {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 150ms ease-out;
+}
+
+.working-status {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+#status {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+#status:empty {
+  display: none;
+}
+
+#status:not(:empty) {
+  margin-top: 16px;
+}
+
+/* The engine writes the plain reason into #status and marks it as an error;
+   the shape below is the destructive alert the person sees. */
+#status[data-kind='error'] {
+  padding: 12px 14px 12px 40px;
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--destructive) 35%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(
+    in srgb,
+    var(--destructive) 7%,
+    var(--card)
+  );
+  color: var(--destructive);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+#status[data-kind='error']::before {
+  content: '!';
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+.error-actions {
+  margin-top: 12px;
+}
+
+/* The studio proper: the transport on the left, the mixer on the right once
+   there is room for both. */
+.studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.deck {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.now {
+  min-width: 0;
+  flex: 1;
+}
+
+.now h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clock {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  line-height: 28px;
+}
+
+.clock b {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+button.play {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
+  transition:
+    opacity 150ms ease-out,
+    transform 100ms ease-out;
+}
+
+button.play:hover {
+  opacity: 0.9;
+}
+
+button.play:active {
+  transform: translateY(1px);
+}
+
+button.play:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+button.play .pause-glyph {
+  display: none;
+}
+
+button.play[data-playing='true'] .play-glyph {
+  display: none;
+}
+
+button.play[data-playing='true'] .pause-glyph {
+  display: block;
+}
+
+/* The waveform is drawn with the dark tokens, so its well is dark in both
+   pages; it is the one part of the transport that belongs to the mixer. */
+.wave-well {
+  height: 144px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--background);
+}
+
+canvas.wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.key-read {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.key-cap {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+.key-words {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The wide panel dissolves into this grid: its sections are the cells named
+   by the panel's own stylesheet, and the page supplies their areas. */
+#panelSlot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'vocal'
+    'rack'
+    'keyctl'
+    'note'
+    'actions'
+    'advanced';
+  min-width: 0;
+  padding: 4px 16px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+
+.studio-note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+@media (min-width: 1024px) {
+  .studio {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+  }
+
+  .deck {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  #panelSlot {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .studio-note {
+    grid-column: 1 / -1;
+  }
+
+  .wave-well {
+    height: 176px;
+  }
+}
+
+@media (max-width: 640px) {
+  body > main {
+    padding: 24px 16px 48px;
+  }
+
+  body > main > .top h1 {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  #drop {
+    padding: 28px 16px;
+  }
+
+  .studio {
+    gap: 20px;
+  }
+
+  .wave-well {
+    height: 144px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #drop,
+  .bar-fill,
+  button.play {
+    transition: none;
+  }
+}

@@ -1,0 +1,216 @@
+/*
+ * The panel's only stylesheet. It is compiled into the content build and
+ * adopted inside the panel's closed shadow root as a constructed stylesheet,
+ * so the page's CSP and the page's CSS are both out of the way.
+ *
+ * It imports Tailwind's theme and utilities but not its document preflight:
+ * a closed root has no html, body, headings or lists to reset, and the small
+ * reset below is all the panel's own elements need. A page may set its own root
+ * font size, so the build pins rem to 16px, turns Tailwind's @property
+ * registrations into ordinary rules, and drops theme.css's system-dark block,
+ * which cannot match in a shadow root; all three happen in
+ * apps/extension/shadow-css.ts and apply to this file only.
+ */
+@import "@kara/ui/tailwind-panel.css";
+
+/* Utilities are only generated from the files named here. The panel is the
+   surface; its recipe slice is where most of its class names live. */
+@source "../content/panel.ts";
+@source "../../../../packages/ui/src/panel-recipes.ts";
+
+@theme {
+  /* system-ui everywhere: a shadow root cannot load a webfont, so the stack
+     says what actually renders instead of naming a font that never arrives. */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  :host {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--border);
+  }
+  button,
+  input,
+  a {
+    font: inherit;
+    color: inherit;
+    background-color: transparent;
+  }
+  a {
+    text-decoration: inherit;
+  }
+  button {
+    appearance: none;
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+}
+
+/* Lilac's ring at the shared 55% is 2.6:1 on the white card, under the 3:1 a
+   focus indicator needs, so the light panel draws its focus rings at full
+   strength (6.7:1). These match the ring utilities' weight and come after
+   them, so they win; the slider thumb is named because it sets its own ring
+   colour. Graphite's 55% ring already clears 3:1 at 4.1:1. */
+.light :focus-visible,
+.light :focus-visible::-webkit-slider-thumb {
+  --tw-ring-color: var(--ring);
+}
+
+/* The floating card paints the M/S hit box with the card colour, so the two
+   pixels around the 32 px face are part of the button and a click there still
+   finds M. In Studio the row sits on the page surface, so the face alone is
+   the visible control. */
+.panel[data-variant='overlay'] .panel-toggle {
+  background-color: var(--card);
+}
+
+/* A short player has no room for the whole desk at the normal spacing.
+   panel.ts picks the lightest step that fits: `tight` trims the card's
+   vertical padding and the gaps between its bands; `tighter` also takes the
+   switch row to 36 px, the knobs to 32 px and Save audio to 36 px; `tightest`,
+   for the shortest players, closes the gaps to 2 px. M and S keep their 36 px
+   height at every step, and the sides keep their 12 px. */
+.panel[data-fit='tight'],
+.panel[data-fit='tighter'],
+.panel[data-fit='tightest'] {
+  padding-block: 8px;
+  gap: 4px;
+}
+.panel[data-fit='tighter'],
+.panel[data-fit='tightest'] {
+  padding-block: 6px;
+}
+.panel[data-fit='tighter'] .panel-bottom,
+.panel[data-fit='tightest'] .panel-bottom {
+  gap: 4px;
+}
+.panel[data-fit='tighter'] .panel-footer > button:first-child,
+.panel[data-fit='tightest'] .panel-footer > button:first-child {
+  height: 36px;
+}
+.panel[data-fit='tighter'] .vocal-switch,
+.panel[data-fit='tightest'] .vocal-switch {
+  height: 36px;
+  padding-block: 0;
+}
+.panel[data-fit='tighter'] .knob,
+.panel[data-fit='tightest'] .knob {
+  width: 32px;
+  height: 32px;
+  font-size: 10px;
+}
+.panel[data-fit='tightest'],
+.panel[data-fit='tightest'] .panel-bottom {
+  gap: 2px;
+}
+.panel[data-fit='tightest'] .stem-row {
+  gap: 0;
+}
+
+/* The tail line gives up its words before anything else gives up room, and
+   keeps the bar: the bar's name and value are on the element itself. */
+.panel[data-tail='bar'] .tail-text {
+  display: none;
+}
+
+/* With the Advanced drawer closed there is nothing to scroll, so there is no
+   scroller: the band is plain flow and clips nothing. */
+.panel-middle[data-scroll='off'] {
+  flex: none;
+  overflow: visible;
+}
+
+/* Wide: the panel has no box of its own. It, and its controls wrapper, dissolve
+   so its sections become cells of Studio's grid; the page defines the areas. */
+.panel[data-variant='wide'],
+.panel[data-variant='wide'] .panel-middle,
+.panel[data-variant='wide'] .panel-bottom,
+.panel[data-variant='wide'] .controls {
+  display: contents;
+}
+.panel[data-variant='wide'] .panel-header,
+.panel[data-variant='wide'] .separator {
+  display: none;
+}
+.panel[data-variant='wide'] .vocal-switch {
+  grid-area: vocal;
+  margin: 8px 0;
+}
+.panel[data-variant='wide'] .stems {
+  grid-area: rack;
+  gap: 4px;
+  padding: 8px 0 24px;
+  border-top: 1px solid var(--border);
+}
+.panel[data-variant='wide'] .key-row {
+  grid-area: keyctl;
+  margin: 0;
+  padding: 24px 0;
+  border-top: 1px solid var(--border);
+}
+.panel[data-variant='wide'] .panel-footer {
+  grid-area: actions;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 24px 0;
+  border-top: 1px solid var(--border);
+}
+/* Studio's actions cell is a row: the in-page panel's full-width stack is for
+   the floating card, not for a grid cell the page already sizes. */
+.panel[data-variant='wide'] .panel-footer > button {
+  width: auto;
+  flex: none;
+}
+.panel[data-variant='wide'] .tail,
+.panel[data-variant='wide'] .flash-row {
+  grid-area: note;
+  margin: 0;
+  padding: 8px 0 16px;
+}
+.panel[data-variant='wide'] .advanced {
+  grid-area: advanced;
+  margin: 16px 0 24px;
+}
+@media (max-width: 640px) {
+  .panel[data-variant='wide'] .vocal-switch {
+    margin: 8px 0 0;
+  }
+  .panel[data-variant='wide'] .key-row,
+  .panel[data-variant='wide'] .panel-footer {
+    padding: 16px 0;
+  }
+}
+
+/* Motion is information only when somebody wants it. */
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    transition: none !important;
+  }
+  :host *,
+  :host *::before,
+  :host *::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
+}

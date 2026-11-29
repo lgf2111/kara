@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+# protobufjs arrives transitively with onnxruntime-web and is never used at
+# build time. Its install script stays unrun.
+allowBuilds:
+  protobufjs: false

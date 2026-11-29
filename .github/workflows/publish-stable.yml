@@ -1,0 +1,92 @@
+name: publish-stable
+
+# The rolling release. When ci finishes green on a push to main, the stable
+# zip is built from that exact commit and published under the fixed tag `stable`, replacing the previous zip. The website's download
+# button points at releases/latest/download/kara-stable.zip, so it always
+# serves the newest green main.
+#
+# Tags (release.yml) still make named versions.
+#
+# make_latest is set on every run, which is what keeps this release the one
+# `releases/latest` resolves to. GitHub otherwise ranks releases by the date
+# they were first created, and an updated release would sink below any
+# version tag made after it.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One publish at a time, the newest wins. The group is only shared by runs that
+# will publish: a run that is going to be skipped (red ci, a pull request from
+# a fork whose branch is also called main) gets a group of its own, so it
+# cannot cancel a publish that is in flight.
+concurrency:
+  group: ${{ (github.repository == 'lgf2111/kara' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') && 'publish-stable' || format('publish-stable-skipped-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Only this repository, only a push (not a pull request or a manual ci
+    # run), only main, only when ci passed.
+    if: >-
+      github.repository == 'lgf2111/kara' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    uses: ./.github/workflows/build-stable.yml
+    with:
+      ref: ${{ github.event.workflow_run.head_sha }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    # No checkout; the token may only write the release.
+    permissions:
+      contents: write
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+      SOURCE_TIME: ${{ github.event.workflow_run.head_commit.timestamp }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kara-stable
+      - name: Write the release notes
+        run: |
+          short="${SOURCE_SHA:0:7}"
+          day="$(date -u -d "$SOURCE_TIME" +%F)"
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          Latest build of the stable edition, from source commit \`$short\` ($day).
+          Every green push to main replaces this download; named versions are the
+          other releases on this page.
+
+          Sing along to a video with the vocal removed and the key changed. The
+          extension's Audio source page sets up where the audio comes from. Download \`kara-stable.zip\` below.
+
+          **Install:** unzip it somewhere permanent, open \`chrome://extensions\`,
+          turn on Developer mode, press "Load unpacked", and choose the folder
+          containing \`manifest.json\`. Step-by-step guide:
+          https://kara.leeguanfeng.com/extension/
+
+          This is the stable edition: karaoke only, with no Duet helper and no
+          microphone practice scoring.
+
+          Everything runs on your machine. No account, nothing uploaded.
+          The licences of the bundled weights are in \`NOTICE\` inside the zip.
+          EOF
+      - name: Publish the zip
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: stable
+          name: Kara for Chrome (latest build)
+          body_path: ${{ runner.temp }}/notes.md
+          files: kara-stable.zip
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          prerelease: false
+          make_latest: true

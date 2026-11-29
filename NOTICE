@@ -1,0 +1,41 @@
+Kara — third-party notices
+
+The source in this repository is under the MIT licence in LICENSE. Everything
+below carries its own terms, and nothing in LICENSE changes them.
+
+Redistributed inside the packaged extension (built into apps/extension/dist):
+
+- htdemucs-web — the htdemucs four-stem separation weights, converted to ONNX
+  by monteslu/htdemucs-web-onnx. MIT. The weights descend from Demucs v4.
+- onnxruntime-web 1.31.1 — MIT.
+- Signalsmith Stretch 1.3.2 — MIT.
+
+Served by the website only (kara.leeguanfeng.com/weights/lyrics-align/), and
+fetched by a visitor's browser only when they ask Kara Studio to line up
+pasted lyrics:
+
+- lyrics-align — the wav2vec2-base-960h English speech recognition weights
+  (facebook/wav2vec2-base-960h, Apache-2.0), as the 4-bit ONNX export
+  published by Xenova/wav2vec2-base-960h, cut into pieces for the host.
+- lyrics-zh — the Mandarin character recognition weights
+  kehanlu/mandarin-wav2vec2-aishell1 (wav2vec2 pre-trained on AISHELL-2,
+  fine-tuned on AISHELL-1), converted to a 4-bit ONNX file by
+  scripts/spike/convert-mandarin.py and cut into pieces for the host. That
+  repository declares no licence; the deployer of a site that serves
+  /weights/lyrics-zh/ is responsible for checking the terms first.
+
+Deliberately not redistributed, and not part of any packaged extension:
+
+- tools/duet-helper — the optional native helper. It fetches and uses UNMIXX
+  (jihoojung0106/unmixx), which publishes no licence and states non-commercial
+  use only, and the ECAPA speaker model via speechbrain (Apache-2.0). The
+  helper is a local, personal, non-commercial tool: it is never included in an
+  extension package, and no model weights are committed to this repository.
+
+- The website's audio helper (apps/web/src/youtube/kara-helper.py) and
+  extractor rule are published as text for a person to run themselves. They
+  call the person's own copies of yt-dlp and demucs; neither tool, nor any
+  audio, is bundled or redistributed by Kara.
+
+Recorded music is never committed here either. models/ is gitignored, and the
+only binaries the release package carries are the MIT weights listed above.

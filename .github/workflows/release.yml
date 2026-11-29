@@ -1,0 +1,65 @@
+name: release
+
+# A tag is the stable edition. Every release is built here rather than uploaded
+# by hand, so the artifact attached to a tag is the one this commit produces:
+# the same weights, the same command, no local state. The build itself is
+# build-stable.yml; this file names the release and attaches the zip.
+#
+# A tag makes a named version. The download link on the website points at the
+# rolling release instead (publish-stable.yml), which every green push to main
+# refreshes.
+
+on:
+  push:
+    tags: ['v*']
+  # Started by hand with a version, the release makes the tag.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example v0.1.3-stable'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-stable.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    # Nothing is checked out here; the token may only write the release.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kara-stable
+      - name: Name the release
+        id: release
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          # v0.1.3-stable is the tag; the release is "Kara for Chrome v0.1.3".
+          echo "name=Kara for Chrome ${TAG%-stable}" >> "$GITHUB_OUTPUT"
+      - name: Attach the package to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: kara-stable.zip
+          name: ${{ steps.release.outputs.name }}
+          body: |
+            Sing along to a video with the vocal removed and the key changed. The
+            extension's Audio source page sets up where the audio comes from. Download `kara-stable.zip` below.
+
+            **Install:** unzip it somewhere permanent, open `chrome://extensions`,
+            turn on Developer mode, press "Load unpacked", and choose the folder
+            containing `manifest.json`. Step-by-step guide:
+            https://kara.leeguanfeng.com/extension/
+
+            This is the stable edition: karaoke only, with no Duet helper and no
+            microphone practice scoring.
+
+            Everything runs on your machine. No account, nothing uploaded.
+            The licences of the bundled weights are in `NOTICE` inside the zip.
