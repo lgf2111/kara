@@ -17,7 +17,7 @@ const POLL_MS = 2000;
 const BLOCK_FRAMES = 176_400;
 const WINDOW_SAMPLES = Math.round(BLOCK_FRAMES / 0.75);
 
-type Fetch = (url: string) => Promise<Response>;
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** Whether the helper separates: anything but a 404 or no answer says it does. */
 export async function offersStems(stemsUrl: string, fetcher: Fetch = fetch): Promise<boolean> {
@@ -39,6 +39,7 @@ export function helperSeparator(
 ): Worker {
   const target = new EventTarget();
   let closed = false;
+  const controller = new AbortController();
   let frames = 0;
   let stems: Promise<[Float32Array, Float32Array][]> | null = null;
   const say = (event: SeparatorEvent): void => {
@@ -50,7 +51,8 @@ export function helperSeparator(
   async function readStems(sampleRate: number): Promise<[Float32Array, Float32Array][]> {
     say({ type: 'loading', loaded: 0, total: STEMS.length });
     for (;;) {
-      const response = await fetcher(stemsUrl);
+      if (closed) return [];
+      const response = await fetcher(stemsUrl, { signal: controller.signal });
       await response.body?.cancel().catch(() => undefined);
       if (response.status === 200) {
         break;
@@ -65,11 +67,14 @@ export function helperSeparator(
     }
     const out: [Float32Array, Float32Array][] = [];
     for (const stem of STEMS) {
-      const response = await fetcher(`${stemsUrl}&stem=${stem}`);
+      if (closed) return [];
+      const response = await fetcher(`${stemsUrl}&stem=${stem}`, { signal: controller.signal });
       if (!response.ok) {
         throw new Error(`Your audio helper did not send the ${stem} (${String(response.status)})`);
       }
-      out.push(await decode(await response.arrayBuffer(), sampleRate));
+      const decoded = await decode(await response.arrayBuffer(), sampleRate);
+      if (closed) return [];
+      out.push(decoded);
       say({ type: 'loading', loaded: out.length, total: STEMS.length });
     }
     say({
@@ -118,11 +123,13 @@ export function helperSeparator(
           return;
         case 'close':
           closed = true;
+          controller.abort();
           return;
       }
     },
     terminate(): void {
       closed = true;
+      controller.abort();
     },
   }) as unknown as Worker;
 }

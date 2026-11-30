@@ -506,6 +506,19 @@ function finishAnalysisBuffer(target: Float32Array, counts: Float32Array): void 
 
 export async function startEngine(options: EngineOptions): Promise<Engine> {
   const context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'playback' });
+  const dispose: (() => void | Promise<void>)[] = [];
+  try {
+    return await startEngineWithContext(options, context, dispose);
+  } catch (cause) {
+    for (const cleanup of dispose.reverse()) {
+      try { await cleanup(); } catch { /* Keep cleaning up the partial graph. */ }
+    }
+    try { await context.close(); } catch { /* Preserve the startup failure. */ }
+    throw cause;
+  }
+}
+
+async function startEngineWithContext(options: EngineOptions, context: AudioContext, dispose: (() => void | Promise<void>)[]): Promise<Engine> {
   await context.audioWorklet.addModule(options.playbackWorkletUrl);
 
   const player = new AudioWorkletNode(context, STEM_PLAYER_PROCESSOR, {
@@ -513,6 +526,7 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
     numberOfOutputs: 1,
     outputChannelCount: [2],
   });
+  dispose.push(() => { player.port.close(); player.disconnect(); });
 
   // A tap, not a stage: an analyser passes nothing on and needs nothing
   // downstream, so it cannot colour what is heard even if left running.
@@ -520,6 +534,7 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
     options.analyse === true
       ? new AnalyserNode(context, { fftSize: ANALYSER_FFT, smoothingTimeConstant: 0 })
       : null;
+  if (analyser !== null) dispose.push(() => analyser.disconnect());
   const spectrum = analyser === null ? null : new Float32Array(analyser.frequencyBinCount);
   const waveform = analyser === null ? null : new Float32Array(analyser.fftSize);
 
@@ -585,15 +600,11 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
   }
 
   let pitch: StretchNode;
-  try {
-    // The factory would normally build its worklet from a Blob; an extension
-    // page cannot load one, so it is pointed at the packed module instead.
-    SignalsmithStretch.moduleUrl = options.pitchWorkletUrl;
-    pitch = await SignalsmithStretch(context);
-  } catch (cause) {
-    await context.close();
-    throw cause;
-  }
+  // The factory would normally build its worklet from a Blob; an extension
+  // page cannot load one, so it is pointed at the packed module instead.
+  SignalsmithStretch.moduleUrl = options.pitchWorkletUrl;
+  pitch = await SignalsmithStretch(context);
+  dispose.push(() => pitch.disconnect());
   const pitchLatency = await reportedLatency(pitch);
   const route = keyRoute(pitchSemitonesForKey(semitones, tempo), pitchLatency);
   await pitch.schedule({
@@ -609,6 +620,7 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
    */
   const dry = new GainNode(context, { gain: route.bypass ? 1 : 0 });
   const wet = new GainNode(context, { gain: route.bypass ? 0 : 1 });
+  dispose.push(() => dry.disconnect(), () => wet.disconnect());
   player.connect(dry);
   dry.connect(context.destination);
   player.connect(pitch);
@@ -620,6 +632,7 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
   }
   // The visualizer's tap: small and smoothed, and like the analyser it passes nothing on.
   const meter = new AnalyserNode(context, { fftSize: 2048, smoothingTimeConstant: 0.75 });
+  dispose.push(() => meter.disconnect());
   const meterBins = new Uint8Array(meter.frequencyBinCount);
   dry.connect(meter);
   wet.connect(meter);
@@ -740,6 +753,7 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
     },
     onDownload: options.download,
   });
+  dispose.push(() => mic?.dispose());
   pitch.connect(mic.recordInput);
 
   /**
@@ -1587,6 +1601,7 @@ export async function startEngine(options: EngineOptions): Promise<Engine> {
             type: 'module',
           }));
     worker = separation;
+    dispose.push(() => separation.terminate());
     separation.addEventListener('message', (event: MessageEvent<SeparatorEvent>) => {
       if (stopped) {
         return;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_MIC_FX } from '../src/audio/mic-fx.ts';
 import { MicRoom } from '../src/offscreen/mic-room.ts';
@@ -94,6 +94,10 @@ async function settle(): Promise<void> {
 }
 
 describe('MicRoom', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
   it('opens the stream for the monitor and closes it when the switch goes off', async () => {
     const stops: number[] = [];
     let opened = 0;
@@ -198,5 +202,34 @@ describe('MicRoom', () => {
     expect(room.status().monitor).toBe(false);
     expect(room.status().fx.monitor).toBe(false);
     expect(room.status().error).toContain('Enable microphone');
+  });
+
+  it('ignores dataavailable events after the recording timeout finalized', async () => {
+    vi.useFakeTimers();
+    class Recorder {
+      static isTypeSupported(): boolean { return true; }
+      static instance: Recorder;
+      state = 'recording';
+      mimeType = 'audio/webm';
+      ondataavailable: ((event: BlobEvent) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      onstop: (() => void) | null = null;
+      constructor() { Recorder.instance = this; }
+      start(): void {}
+      requestData(): void {}
+      stop(): void { this.state = 'inactive'; }
+    }
+    vi.stubGlobal('MediaRecorder', Recorder);
+    const room = new MicRoom({
+      context: fakeContext(), videoId: 'video', nowMs: () => 0,
+      openStream: () => Promise.resolve(fakeStream([])), onStatus: () => undefined, onDownload: () => undefined,
+    });
+    await room.beginRecording();
+    const stopping = room.stopRecording();
+    await vi.advanceTimersByTimeAsync(2000);
+    await stopping;
+    Recorder.instance.ondataavailable?.({ data: new Blob(['late']) } as BlobEvent);
+    expect((room as unknown as { chunks: Blob[] }).chunks).toHaveLength(0);
+    vi.useRealTimers();
   });
 });

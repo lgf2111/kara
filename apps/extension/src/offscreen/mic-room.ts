@@ -204,7 +204,7 @@ export class MicRoom {
       this.pendingError = null;
       this.recorder = recorder;
       recorder.ondataavailable = (event: BlobEvent): void => {
-        if (event.data.size > 0) {
+        if (this.recorder === recorder && event.data.size > 0) {
           this.chunks.push(event.data);
         }
       };

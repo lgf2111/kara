@@ -159,11 +159,14 @@ class FakeAudioWorkletNode {
 
 class FakeAudioContext {
   static instances: FakeAudioContext[] = [];
+  static addModuleFailure: Error | null = null;
   readonly sampleRate = 44_100;
   currentTime = 0;
   state = 'running';
   readonly destination = {};
-  readonly audioWorklet = { addModule: vi.fn(async () => undefined) };
+  readonly audioWorklet = { addModule: vi.fn(async () => {
+    if (FakeAudioContext.addModuleFailure !== null) throw FakeAudioContext.addModuleFailure;
+  }) };
   readonly resume = vi.fn(async () => undefined);
   readonly close = vi.fn(async () => undefined);
 
@@ -396,6 +399,7 @@ describe('starting on a cached video', () => {
   beforeEach(() => {
     FakeAudioWorkletNode.instances = [];
     FakeAudioContext.instances = [];
+    FakeAudioContext.addModuleFailure = null;
     FakeWorker.instances = [];
     duetHelper.constructed = 0;
     duetHelper.mapCalls = 0;
@@ -410,6 +414,13 @@ describe('starting on a cached video', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('closes the AudioContext when playback worklet setup fails', async () => {
+    const failure = new Error('missing playback worklet');
+    FakeAudioContext.addModuleFailure = failure;
+    await expect(startEngine(engineOptions({} as StemCacheStore, () => undefined))).rejects.toBe(failure);
+    expect(FakeAudioContext.instances[0]?.close).toHaveBeenCalledOnce();
   });
 
   it('loads the four stems with no fetch, model or separation', async () => {

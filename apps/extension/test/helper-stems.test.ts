@@ -82,4 +82,25 @@ describe('helperSeparator', () => {
     });
     expect(failed).toEqual({ type: 'failed', reason: 'Your audio helper could not separate this song (500)' });
   });
+
+  it('stops requesting stems when closed during a decode', async () => {
+    let finishDecode!: (value: [Float32Array, Float32Array]) => void;
+    const requested: string[] = [];
+    const worker = helperSeparator(
+      STEMS_URL,
+      async (url) => {
+        requested.push(url);
+        return new Response('', { status: url.includes('&stem=') ? 200 : 200 });
+      },
+      async () => undefined,
+      () => new Promise((resolve) => { finishDecode = resolve; }),
+    );
+    worker.postMessage({ type: 'init', weightsBase: '', runtimePath: '', sampleRate: 44_100 });
+    while (finishDecode === undefined) await new Promise((resolve) => setTimeout(resolve, 0));
+    worker.postMessage({ type: 'close' });
+    finishDecode([new Float32Array(1), new Float32Array(1)]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(requested.filter((url) => url.includes('&stem='))).toHaveLength(1);
+  });
 });

@@ -33,6 +33,7 @@ let runner: SegmentRunner | null = null;
 let separator: StreamingSeparator | null = null;
 /** Pushes are chained so windows reach the model in the order they arrived. */
 let pushing: Promise<void> = Promise.resolve();
+let initializing: Promise<void> | null = null;
 let closed = false;
 let samples = 0;
 
@@ -76,13 +77,14 @@ function sendBlock(block: StreamBlock): void {
 }
 
 async function init(command: Extract<SeparatorCommand, { type: 'init' }>): Promise<void> {
+  if (closed) return;
   const capability = await probeGpu();
   // No override and no session memo: the only question is what this adapter
   // can do, and the policy's answer is WebGPU where it can be trusted and
   // WASM everywhere else. Both separate a file; one is faster.
   const choice = decideBackend({ capability, override: null, blockedReason: null });
 
-  runner = await createSegmentRunner({
+  const createdRunner = await createSegmentRunner({
     backend: choice.backend,
     weightsBase: command.weightsBase,
     runtimePath: command.runtimePath,
@@ -90,6 +92,12 @@ async function init(command: Extract<SeparatorCommand, { type: 'init' }>): Promi
       post({ type: 'loading', loaded, total });
     },
   });
+
+  if (closed) {
+    await createdRunner.release();
+    return;
+  }
+  runner = createdRunner;
 
   separator = createStreamingSeparator({
     runner,
@@ -108,9 +116,12 @@ async function init(command: Extract<SeparatorCommand, { type: 'init' }>): Promi
 }
 
 function handle(command: SeparatorCommand): void {
+  if (closed) return;
   switch (command.type) {
     case 'init':
-      init(command).catch(fail);
+      if (initializing === null && !closed) {
+        initializing = init(command).catch(fail);
+      }
       return;
 
     case 'chunk': {
@@ -123,7 +134,7 @@ function handle(command: SeparatorCommand): void {
       }
       samples += command.left.length;
       pushing = pushing
-        .then(() => live.push(command.left, command.right))
+        .then(() => closed ? undefined : live.push(command.left, command.right))
         .catch((cause: unknown) => {
           fail(cause);
         });
@@ -136,9 +147,9 @@ function handle(command: SeparatorCommand): void {
         return;
       }
       pushing = pushing
-        .then(() => live.flush())
+        .then(() => closed ? undefined : live.flush())
         .then(() => {
-          post({ type: 'done', samples });
+          if (!closed) post({ type: 'done', samples });
         })
         .catch((cause: unknown) => {
           fail(cause);
@@ -147,10 +158,18 @@ function handle(command: SeparatorCommand): void {
     }
 
     case 'close':
+      if (closed) return;
       closed = true;
       void (async () => {
         try {
-          await runner?.release();
+          await initializing;
+          await pushing;
+          const liveRunner = runner;
+          runner = null;
+          separator = null;
+          await liveRunner?.release();
+        } catch {
+          // Closing is best effort; never leave an unhandled rejection.
         } finally {
           scope.close();
         }
