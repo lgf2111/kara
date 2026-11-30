@@ -599,11 +599,10 @@ async function startEngineWithContext(options: EngineOptions, context: AudioCont
     return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * context.sampleRate) : 0;
   }
 
-  let pitch: StretchNode;
   // The factory would normally build its worklet from a Blob; an extension
   // page cannot load one, so it is pointed at the packed module instead.
   SignalsmithStretch.moduleUrl = options.pitchWorkletUrl;
-  pitch = await SignalsmithStretch(context);
+  const pitch: StretchNode = await SignalsmithStretch(context);
   dispose.push(() => pitch.disconnect());
   const pitchLatency = await reportedLatency(pitch);
   const route = keyRoute(pitchSemitonesForKey(semitones, tempo), pitchLatency);
