@@ -896,6 +896,11 @@ function setMicFx(fx: MicFx): void {
 }
 
 function onStatus(next: StatusReport): void {
+  // Another song in the same tab never passes through idle, so the old video's
+  // length would otherwise read as an ad for the whole new song.
+  if (next.videoId !== report?.videoId) {
+    sessionDuration = null;
+  }
   report = next;
   // One cached song at a time. A status that names another video is enough
   // to know the old analysis is not about what is on screen any more.
