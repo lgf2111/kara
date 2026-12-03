@@ -62,8 +62,9 @@ export function InstallPage() {
             <p>
               Kara separates the song on this computer, so it needs{' '}
               <strong className="font-medium text-foreground">WebGPU</strong> and{' '}
-              <strong className="font-medium text-foreground">Chrome 120 or newer</strong>. Edge
-              and Brave 120+ work too. A desktop with a graphics card is faster than a laptop
+              <strong className="font-medium text-foreground">Chrome 120 or newer</strong>. Edge,
+              Brave and Opera work too, on a Windows, Mac, Linux or ChromeOS computer. Phones,
+              tablets, Safari and Firefox are not supported. A desktop with a graphics card is faster than a laptop
               without one; without WebGPU the same work takes several minutes instead of one or
               two. With the audio helper and demucs, your computer separates outside the browser
               and WebGPU does not matter.

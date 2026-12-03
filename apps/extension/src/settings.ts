@@ -33,9 +33,14 @@ export interface Settings {
    * looking. Off means the disclosure is not rendered, not merely closed.
    */
   readonly showAdvanced: boolean;
+  /**
+   * Whether the GitHub edition looks for a newer release. On by default, since
+   * an unpacked extension has no other way to hear about one.
+   */
+  readonly checkUpdates: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { key: KEY_DEFAULT, showAdvanced: false };
+export const DEFAULT_SETTINGS: Settings = { key: KEY_DEFAULT, showAdvanced: false, checkUpdates: true };
 
 /** One storage key, holding one object, so a write is never half a read. */
 export const SETTINGS_KEY = 'kara.settings';
@@ -52,10 +57,11 @@ export function parseSettings(raw: unknown): Settings {
   if (typeof raw !== 'object' || raw === null) {
     return DEFAULT_SETTINGS;
   }
-  const stored = raw as { key?: unknown; showAdvanced?: unknown };
+  const stored = raw as { key?: unknown; showAdvanced?: unknown; checkUpdates?: unknown };
   return {
     key: clampKey(stored.key),
     showAdvanced: stored.showAdvanced === true,
+    checkUpdates: stored.checkUpdates !== false,
   };
 }
 

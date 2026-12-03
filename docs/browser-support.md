@@ -4,6 +4,14 @@ Everything Kara does happens in the tab: decode, separation, OCR, playback. That
 browser the platform, and the browsers disagree in four places that matter. This is what each
 one does, what Kara does about it, and where the code is.
 
+## Supported browsers
+
+Kara supports Google Chrome, Microsoft Edge, Brave and Opera on a Windows, Mac, Linux or
+ChromeOS computer. In practice Safari does not run the studio, and a phone runs out of memory and
+crashes the tab, so every page of the site checks `navigator.userAgentData` first
+(`apps/web/src/browser-support.ts`) and anywhere else shows a notice naming these browsers
+instead of loading the engine. The table below is what each engine can do in principle.
+
 ## What runs where
 
 | Browser                       | Plays songs | Keeps songs | Separation | Lyric OCR |

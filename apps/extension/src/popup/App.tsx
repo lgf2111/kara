@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AudioLines,
   ChevronRight,
+  Download,
   ExternalLink,
   MessageSquare,
   Monitor,
@@ -22,6 +23,7 @@ import { ThemeToggle } from "@kara/ui/react/theme-toggle";
 import { getChoice, type ThemeChoice } from "@kara/ui/theme-mode";
 
 import { STABLE } from "../features.ts";
+import { RELEASE_ZIP } from "../update.ts";
 import {
   STUDIO_URL,
   type PopupController,
@@ -89,6 +91,42 @@ function stateBadge(view: PopupView) {
 
 /** The stable edition has nothing to control there: song facts and troubleshooting. */
 const ADVANCED_LABEL = STABLE ? "Show details and diagnostics" : "Show advanced controls";
+
+const UPDATE_LABEL = "Check for updates";
+
+/** The unpacked edition cannot update itself, so this is the next best thing. */
+function UpdateNotice({ controller }: { controller: PopupController }) {
+  return (
+    <Alert>
+      <Download aria-hidden="true" />
+      <AlertTitle>A new version of Kara is out</AlertTitle>
+      <AlertDescription className="flex flex-col gap-2">
+        <span>
+          Download the zip, unzip it over your Kara folder so it replaces the
+          files, then reload Kara.
+        </span>
+        <span className="flex gap-2">
+          <Button
+            size="sm"
+            render={<a href={RELEASE_ZIP} target="_blank" rel="noreferrer" />}
+          >
+            Download
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              controller.reload();
+            }}
+          >
+            Reload Kara
+          </Button>
+        </span>
+      </AlertDescription>
+    </Alert>
+  );
+}
 
 const LINK_BUTTON = "h-10 min-w-0 flex-1 gap-1.5 px-2 text-[12px]";
 
@@ -583,6 +621,8 @@ export function App({ controller }: { controller: PopupController }) {
         </div>
       </header>
 
+      {state.updateAvailable ? <UpdateNotice controller={controller} /> : null}
+
       {onPage ? <PagePanel controller={controller} theme={theme} /> : null}
 
       {onPage ? null : <StatusBlock state={state} view={view} />}
@@ -681,6 +721,24 @@ export function App({ controller }: { controller: PopupController }) {
                   />
                 </div>
               </>
+            )}
+            {state.checkUpdates === null ? null : (
+              <div className="flex h-12 items-center justify-between gap-2">
+                <Label
+                  htmlFor="check-updates"
+                  className="text-[12.5px] font-medium"
+                >
+                  {UPDATE_LABEL}
+                </Label>
+                <Switch
+                  id="check-updates"
+                  aria-label={UPDATE_LABEL}
+                  checked={state.checkUpdates}
+                  onCheckedChange={(checked) => {
+                    controller.setCheckUpdates(checked);
+                  }}
+                />
+              </div>
             )}
             <CacheRow state={state} controller={controller} />
             {/* One row of plain buttons: the error state is near the 600 px Chrome allows. */}

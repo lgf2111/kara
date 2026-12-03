@@ -11,6 +11,8 @@ import './site.css';
 import type { LibraryConnection } from '../../extension/src/studio/history.ts';
 import type { LyricsConnection } from './lyrics/session.ts';
 import { StudioPage } from './StudioPage.tsx';
+import { browserSupported } from './browser-support.ts';
+import { UnsupportedBrowser } from './components/UnsupportedBrowser.tsx';
 
 const container = document.getElementById('root');
 if (container === null) {
@@ -37,15 +39,20 @@ const lyrics = new Promise<LyricsConnection>((resolve) => {
   connectLyrics = resolve;
 });
 
-flushSync(() => {
-  createRoot(container).render(<StudioPage library={library} lyrics={lyrics} />);
-});
-
-void import('../../extension/src/studio/web.ts')
-  .then((studio) => {
-    connect(studio.library);
-    connectLyrics(studio.lyrics);
-  })
-  .catch((cause: unknown) => {
-    console.error('The studio could not start.', cause);
+// Elsewhere the engine would crash (a phone) or never start (Safari), so it is not loaded at all.
+if (!browserSupported()) {
+  createRoot(container).render(<UnsupportedBrowser current="studio" />);
+} else {
+  flushSync(() => {
+    createRoot(container).render(<StudioPage library={library} lyrics={lyrics} />);
   });
+
+  void import('../../extension/src/studio/web.ts')
+    .then((studio) => {
+      connect(studio.library);
+      connectLyrics(studio.lyrics);
+    })
+    .catch((cause: unknown) => {
+      console.error('The studio could not start.', cause);
+    });
+}

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -183,6 +184,8 @@ export default defineConfig(() => {
     // path that can reach Duet or Practice at all.
     define: {
       __KARA_STABLE__: JSON.stringify(process.env['KARA_EXT_EDITION'] === 'stable'),
+      // The commit, which the popup compares with the one the latest release names.
+      __KARA_BUILD__: JSON.stringify(gitHead()),
     },
   };
 
@@ -254,3 +257,11 @@ export default defineConfig(() => {
     },
   };
 });
+
+function gitHead(): string {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    return '';
+  }
+}

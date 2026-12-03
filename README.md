@@ -7,6 +7,10 @@ the audio of a video you are watching.
 Everything runs on your machine. The web app and extension do their work in the browser; the
 optional audio helper and the opt-in duet helper are local loopback processes. There is no remote server that sees your music.
 
+**Supported browsers:** Google Chrome, Microsoft Edge, Brave and Opera on a Windows, Mac, Linux or
+ChromeOS computer. Phones, tablets, Safari and Firefox are not supported; the site says so instead
+of loading.
+
 ## Where we stand
 
 The website is Kara Studio: pick a song from your own folder, separate it with htdemucs in the

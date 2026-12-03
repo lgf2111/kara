@@ -3,7 +3,7 @@ import { ThemeToggle } from '@kara/ui/react/theme-toggle';
 
 import { WordmarkMark } from './WordmarkMark.tsx';
 
-type CurrentPage = 'studio' | 'extension' | 'youtube';
+export type CurrentPage = 'studio' | 'extension' | 'youtube';
 
 const LINKS: readonly { readonly href: string; readonly label: string; readonly page: CurrentPage }[] = [
   { href: '/', label: 'Studio', page: 'studio' },

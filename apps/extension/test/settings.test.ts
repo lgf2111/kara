@@ -20,8 +20,8 @@ describe('the defaults', () => {
 
 describe('parseSettings', () => {
   it('reads back what was written', () => {
-    expect(parseSettings({ key: 0 })).toEqual({ key: 0, showAdvanced: false });
-    expect(parseSettings({ key: -3 })).toEqual({ key: -3, showAdvanced: false });
+    expect(parseSettings({ key: 0 })).toEqual({ key: 0, showAdvanced: false, checkUpdates: true });
+    expect(parseSettings({ key: -3 })).toEqual({ key: -3, showAdvanced: false, checkUpdates: true });
   });
 
   it('falls back to the default rather than throwing, whatever is in storage', () => {
@@ -40,6 +40,7 @@ describe('parseSettings', () => {
     expect(parseSettings({ key: 2, guide: 0.4, onReady: 'continue' })).toEqual({
       key: 2,
       showAdvanced: false,
+      checkUpdates: true,
     });
   });
 });
@@ -49,17 +50,24 @@ describe('withSettings', () => {
     expect(withSettings(DEFAULT_SETTINGS, { key: 4 })).toEqual({
       key: 4,
       showAdvanced: false,
+      checkUpdates: true,
     });
-    expect(withSettings({ key: 4, showAdvanced: false }, {})).toEqual({
+    expect(withSettings({ key: 4, showAdvanced: false, checkUpdates: true }, {})).toEqual({
       key: 4,
       showAdvanced: false,
+      checkUpdates: true,
     });
+  });
+
+  it('remembers turning the update check off', () => {
+    expect(withSettings(DEFAULT_SETTINGS, { checkUpdates: false }).checkUpdates).toBe(false);
   });
 
   it('remembers the advanced switch and only that', () => {
     expect(withSettings(DEFAULT_SETTINGS, { showAdvanced: true })).toEqual({
       key: 0,
       showAdvanced: true,
+      checkUpdates: true,
     });
   });
 });

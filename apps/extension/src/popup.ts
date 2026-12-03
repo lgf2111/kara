@@ -32,8 +32,10 @@ import { reasonText } from './reason.ts';
 import { parseSettings, SETTINGS_KEY } from './settings.ts';
 import { readSettings, writeSettings } from './settings-store.ts';
 import { writeTheme } from './theme-store.ts';
+import { updateAvailable } from './update.ts';
 import {
   askForSite,
+  builtInSites,
   injectPanel,
   panelIn,
   readSites,
@@ -89,6 +91,10 @@ export interface PopupUiState {
   /** A failure caught in the popup itself, such as storage refusing to open. */
   readonly failure: string | null;
   readonly showAdvanced: boolean;
+  /** The update-check setting, or null in the Web Store edition, which Chrome updates. */
+  readonly checkUpdates: boolean | null;
+  /** The latest GitHub release is a newer build than this one. */
+  readonly updateAvailable: boolean;
   /** The stem cache's rows, or null until its first read answers. */
   readonly cache: CacheUsageView | null;
   /** A transient line under the cache row. */
@@ -110,6 +116,9 @@ export interface PopupController {
   setKey(semitones: number): void;
   nudgeKey(direction: -1 | 1): void;
   setShowAdvanced(show: boolean): void;
+  setCheckUpdates(on: boolean): void;
+  /** Re-reads the unpacked folder, after a new zip was unpacked over it. */
+  reload(): void;
   /** The light/dark toggle was pressed; the panel over the video follows it. */
   setTheme(choice: ThemeChoice): void;
   /** On plays the video's own sound; off takes the vocal out. */
@@ -149,6 +158,10 @@ export function createPopupController(): PopupController {
   let opened = false;
   /** The setting that decides whether the advanced section exists at all. */
   let showAdvanced = false;
+  /** Only the GitHub edition, the one with a site built in, is unpacked by hand. */
+  let canUpdate = false;
+  let checkUpdates = true;
+  let newer = false;
   /** The stem cache's usage, or null when it could not be read. */
   let cacheStats: PopupCacheUsage | null = null;
   let cacheKnown = true;
@@ -226,6 +239,8 @@ export function createPopupController(): PopupController {
       starting,
       failure,
       showAdvanced,
+      checkUpdates: canUpdate ? checkUpdates : null,
+      updateAvailable: canUpdate && checkUpdates && newer,
       cache: opened ? cacheView() : null,
       cacheNote,
       copyNote,
@@ -412,9 +427,21 @@ export function createPopupController(): PopupController {
       const settings = parseSettings(changes[SETTINGS_KEY]?.newValue);
       key = settings.key;
       showAdvanced = settings.showAdvanced;
+      checkUpdates = settings.checkUpdates;
       emit();
     }
   });
+
+  function checkForUpdate(): void {
+    if (canUpdate && checkUpdates) {
+      updateAvailable()
+        .then((available) => {
+          newer = available;
+          emit();
+        })
+        .catch(() => undefined);
+    }
+  }
 
   async function open(): Promise<void> {
     // The popup's own copy is the one the toggle wrote; a choice made before
@@ -442,6 +469,9 @@ export function createPopupController(): PopupController {
     const settings = await readSettings();
     key = settings.key;
     showAdvanced = settings.showAdvanced;
+    checkUpdates = settings.checkUpdates;
+    canUpdate = builtInSites().length > 0;
+    checkForUpdate();
     await refreshCache();
     take((await chrome.storage.session.get(STATUS_KEY))[STATUS_KEY]);
     takeDebug((await chrome.storage.session.get(DEBUG_KEY))[DEBUG_KEY]);
@@ -487,6 +517,15 @@ export function createPopupController(): PopupController {
       showAdvanced = value;
       emit();
       writeSettings({ showAdvanced: value }).catch(() => undefined);
+    },
+    setCheckUpdates(value) {
+      checkUpdates = value;
+      emit();
+      checkForUpdate();
+      writeSettings({ checkUpdates: value }).catch(() => undefined);
+    },
+    reload() {
+      chrome.runtime.reload();
     },
     setTheme(choice) {
       writeTheme(choice).catch(() => undefined);

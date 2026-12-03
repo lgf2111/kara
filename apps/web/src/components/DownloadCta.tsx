@@ -57,7 +57,7 @@ export function DownloadCta({ secondary, placement = 'top', className }: Downloa
           <a href="/youtube/" className="font-medium text-primary underline underline-offset-4">
             add YouTube yourself
           </a>
-          . Free &middot; Chrome, Edge or Brave 120+ &middot; 90 MB with the model inside
+          . Free &middot; Chrome, Edge, Brave or Opera on a computer &middot; 90 MB with the model inside
         </p>
       )}
       {secondary === undefined ? null : <div>{secondary}</div>}
