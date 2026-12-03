@@ -206,6 +206,8 @@ export interface PanelView {
   readonly songKey: string | null;
   /** Beats per minute, or null when the pulse was not clear enough to show. */
   readonly songBpm: number | null;
+  /** The playback speed, for a page that lets the person change it; absent elsewhere. */
+  readonly tempo?: number;
   /** E.g. `C3–E5`, or null when the vocal had too little to measure. */
   readonly songRange: string | null;
   /** The one line shown while the analysis runs or after it stops. */

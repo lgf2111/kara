@@ -24,6 +24,7 @@ import type { ThemeChoice } from '@kara/ui/theme-mode';
 import type { DuetGuideNote } from '../audio/duet-client.ts';
 import type { DuetConfig, DuetMix, DuetStatus } from '../audio/duet.ts';
 import { clampKey, KEY_DEFAULT } from '../audio/key.ts';
+import { TEMPO_STUDIO_MAX, TEMPO_STUDIO_MIN } from '../audio/tempo.ts';
 import { mixGains, normaliseMix, type StemMix } from '../audio/stems.ts';
 import { mountPanel, type Panel } from '../content/panel.ts';
 import { panelView } from '../content/panel-view.ts';
@@ -117,7 +118,7 @@ export interface StudioHandle {
    */
   setVocalsGate(gate: number): void;
   /**
-   * How fast the song plays, 0.5 to 1: the engine reads the stems at that
+   * How fast the song plays, 0.5 to 1.5: the engine reads the stems at that
    * rate and keeps the key, the same as a video played slower. Practice uses it.
    */
   setRate(rate: number): void;
@@ -305,6 +306,7 @@ function drawPanel(): void {
     // The guide in or out is what its mode switch means over a video; here it
     // is the same switch on the same stem.
     mode: mix.muted.vocals ? 'instrumental' : 'original',
+    tempo: transport.rate,
   });
 }
 
@@ -327,6 +329,23 @@ function applyMix(next: StemMix): void {
   // Draw first: the dial answers the finger, not the engine.
   drawPanel();
   engine?.setMix(gatedMix());
+}
+
+/** Plays at `rate` with the key kept; the clock restarts from where it is. */
+function setRate(rate: number): void {
+  const next = Math.min(TEMPO_STUDIO_MAX, Math.max(TEMPO_STUDIO_MIN, Number.isFinite(rate) ? rate : 1));
+  if (next === transport.rate) {
+    return;
+  }
+  if (transport.playing) {
+    const elapsed = ((performance.now() - transport.startedAt) / 1000) * transport.rate;
+    transport.position = Math.min(transport.duration, tickStart + elapsed);
+    tickStart = transport.position;
+    transport.startedAt = performance.now();
+  }
+  transport.rate = next;
+  tellMedia();
+  drawPanel();
 }
 
 /**
@@ -362,8 +381,12 @@ function mountStudioPanel(): void {
         engine?.setKey(semitones);
       },
       onDownload: () => {
-        engine?.exportBacking().catch(() => undefined);
+        engine?.exportBacking(transport.rate).catch(() => undefined);
       },
+      onDownloadStems: () => {
+        engine?.exportStems(transport.rate).catch(() => undefined);
+      },
+      onTempo: setRate,
       onDuetStart: () => undefined,
       onDuetMix: () => undefined,
       onDuetSwap: () => undefined,
@@ -895,7 +918,7 @@ export function startStudio(settings: StudioConfig): StudioHandle {
       drawKey();
       engine?.setKey(semitones);
     },
-    download: () => engine?.exportBacking(),
+    download: () => engine?.exportBacking(transport.rate),
     state: () => ({
       // What the vocals stem is sent: the knob, the mute and the page's gate.
       vocalsGain: mixGains(gatedMix())[3] ?? 0,
@@ -940,21 +963,7 @@ export function startStudio(settings: StudioConfig): StudioHandle {
         engine?.setMix(gatedMix());
       }
     },
-    setRate: (rate) => {
-      const next = Math.min(1, Math.max(0.5, Number.isFinite(rate) ? rate : 1));
-      if (next === transport.rate) {
-        return;
-      }
-      // The clock restarts from where it is, at the new speed.
-      if (transport.playing) {
-        const elapsed = ((performance.now() - transport.startedAt) / 1000) * transport.rate;
-        transport.position = Math.min(transport.duration, tickStart + elapsed);
-        tickStart = transport.position;
-        transport.startedAt = performance.now();
-      }
-      transport.rate = next;
-      tellMedia();
-    },
+    setRate,
     key: () => semitones,
     vocals: () => {
       const samples = engine?.vocals() ?? null;

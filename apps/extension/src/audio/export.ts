@@ -117,19 +117,26 @@ export function peakOf(channels: StereoChannels): number {
  * files that belong side by side in a folder, and a name that does not say so
  * is a name nobody can tell apart later.
  */
-export function downloadName(title: string, semitones: number): string {
+export function downloadName(
+  title: string,
+  semitones: number,
+  extra: { readonly speed?: number; readonly stem?: string } = {},
+): string {
   const clean = title
     .replace(/[\\/:*?"<>|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80);
-  const shift =
-    semitones === 0 ? 'original key' : `${semitones > 0 ? '+' : ''}${String(semitones)} semitones`;
+  const speed = extra.speed ?? 1;
+  const shift = [
+    semitones === 0 ? 'original key' : `${semitones > 0 ? '+' : ''}${String(semitones)} semitones`,
+    ...(speed === 1 ? [] : [`${String(Math.round(speed * 100))}% speed`]),
+  ].join(', ');
   // A video with no title gets a name that does not say Kara twice.
   if (clean === '') {
-    return `Kara backing (${shift}).wav`;
+    return `Kara ${extra.stem ?? 'backing'} (${shift}).wav`;
   }
-  return `${clean} (Kara, ${shift}).wav`;
+  return `${clean} (Kara, ${extra.stem === undefined ? '' : `${extra.stem}, `}${shift}).wav`;
 }
 
 const clampSample = (value: number): number => Math.max(-1, Math.min(1, value));

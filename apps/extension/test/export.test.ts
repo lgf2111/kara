@@ -118,6 +118,9 @@ describe('downloadName', () => {
     expect(downloadName('Yesterday', -2)).toBe('Yesterday (Kara, -2 semitones).wav');
     expect(downloadName('Yesterday', 1)).toBe('Yesterday (Kara, +1 semitones).wav');
     expect(downloadName('Yesterday', 0)).toBe('Yesterday (Kara, original key).wav');
+    expect(downloadName('Yesterday', 0, { speed: 0.9 })).toBe('Yesterday (Kara, original key, 90% speed).wav');
+    expect(downloadName('Yesterday', -1, { stem: 'drums' })).toBe('Yesterday (Kara, drums, -1 semitones).wav');
+    expect(downloadName('', 0, { stem: 'bass' })).toBe('Kara bass (original key).wav');
   });
 
   it('strips what a file system refuses', () => {

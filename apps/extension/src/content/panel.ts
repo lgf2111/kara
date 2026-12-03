@@ -10,6 +10,7 @@ import {
 import type { ThemeChoice } from '@kara/ui/theme-mode';
 
 import { KEY_DEFAULT, keyLabel, nudgeKey } from '../audio/key.ts';
+import { TEMPO_STUDIO_MAX, TEMPO_STUDIO_MIN } from '../audio/tempo.ts';
 import {
   DEFAULT_MIC_FX,
   MONITOR_WARNING,
@@ -126,6 +127,10 @@ export interface PanelHandlers {
   readonly onKey: (semitones: number) => void;
   /** Save the backing as a file, in the key and mix on screen. */
   readonly onDownload: () => void;
+  /** Save every stem as its own file. Only a page that offers it passes this. */
+  readonly onDownloadStems?: () => void;
+  /** The playback speed, 1 being the song's own. Only a page that offers it passes this. */
+  readonly onTempo?: (rate: number) => void;
   /** Start the opt-in second pass. */
   readonly onDuetStart: () => void;
   readonly onDuetMix: (mix: DuetMix) => void;
@@ -884,6 +889,53 @@ export function mountPanel(
     setKey(KEY_DEFAULT);
   });
 
+  /* ------------------------------------------------------------------- tempo */
+
+  // Same shape as the key row: a stepper and a way back to the song's own speed.
+  const tempoRow = div('tempo-row flex items-center gap-2');
+  tempoRow.hidden = true;
+  const tempoGroup = div(keyGroup.className);
+  const tempoDown = button('\u2212', keyDown.className);
+  tempoDown.setAttribute('aria-label', 'Slow down by 5%');
+  tempoDown.title = 'Slower, same key';
+  const tempoValue = span(keyValue.className);
+  tempoValue.setAttribute('role', 'status');
+  tempoValue.setAttribute('aria-live', 'polite');
+  const tempoUp = button('+', keyUp.className);
+  tempoUp.setAttribute('aria-label', 'Speed up by 5%');
+  tempoUp.title = 'Faster, same key';
+  tempoGroup.append(tempoDown, tempoValue, tempoUp);
+  const tempoOriginal = button('Original', buttonVariants({ variant: 'ghost', size: 'sm' }));
+  tempoOriginal.title = 'Back to the original tempo';
+  tempoRow.append(tempoGroup, tempoOriginal);
+
+  let tempo = 1;
+  let bpm: number | null = null;
+  const paintTempo = (): void => {
+    const percent = Math.round(tempo * 100);
+    tempoValue.textContent =
+      bpm === null ? `${String(percent)}% speed` : `${String(Math.round(bpm * tempo))} BPM`;
+    tempoValue.title = bpm === null ? '' : `${String(percent)}% of ${String(bpm)} BPM`;
+    tempoOriginal.hidden = tempo === 1;
+    tempoDown.disabled = tempo <= TEMPO_STUDIO_MIN;
+    tempoUp.disabled = tempo >= TEMPO_STUDIO_MAX;
+  };
+  const setTempo = (rate: number): void => {
+    // Whole steps of 5%, so repeated clicks land on round speeds.
+    tempo = Math.min(TEMPO_STUDIO_MAX, Math.max(TEMPO_STUDIO_MIN, Math.round(rate * 20) / 20));
+    paintTempo();
+    handlers.onTempo?.(tempo);
+  };
+  tempoDown.addEventListener('click', () => {
+    setTempo(tempo - 0.05);
+  });
+  tempoUp.addEventListener('click', () => {
+    setTempo(tempo + 0.05);
+  });
+  tempoOriginal.addEventListener('click', () => {
+    setTempo(1);
+  });
+
   /* ----------------------------------------------------------------- footers */
 
   const footer = div('panel-footer flex items-center gap-2');
@@ -897,7 +949,18 @@ export function mountPanel(
   download.setAttribute('aria-label', 'Save audio');
   const reset = button('Reset', buttonVariants({ variant: 'ghost', size: 'sm' }));
   reset.title = 'Every level back to its default, nothing muted or soloed';
-  footer.append(download, reset);
+  const downloadStems = button(
+    '',
+    join(buttonVariants({ variant: 'outline', size: 'default' }), 'min-w-0 flex-1'),
+  );
+  downloadStems.append(icon('download', 'size-[18px]'), span('truncate', 'All stems'));
+  downloadStems.title = 'Save vocals, drums, bass and other as four WAVs, in the key and tempo on screen';
+  downloadStems.setAttribute('aria-label', 'Save all stems');
+  downloadStems.hidden = handlers.onDownloadStems === undefined;
+  downloadStems.addEventListener('click', () => {
+    handlers.onDownloadStems?.();
+  });
+  footer.append(download, downloadStems, reset);
 
   const flashRow = paragraph('flash-row text-[12px] leading-[1.45] text-muted-foreground');
   flashRow.hidden = true;
@@ -1452,7 +1515,7 @@ export function mountPanel(
     // the scroller, see below. Only the Advanced drawer can scroll.
     controlsRegion.append(advanced.box);
   } else {
-    controlsRegion.append(vocalRow, stems, separator(), keyRow, advanced.box);
+    controlsRegion.append(vocalRow, stems, separator(), keyRow, tempoRow, advanced.box);
   }
 
   /*
@@ -1868,6 +1931,8 @@ export function mountPanel(
     liveDot.hidden = view.badge !== 'Live';
     stop.hidden =
       view.state !== 'preparing' && view.state !== 'ready' && view.state !== 'paused';
+    // In the popup the row holds only these two, so with neither it would be an empty band.
+    top.hidden = variant === 'popup' && badge.hidden && stop.hidden;
 
     startLabel.textContent = view.label;
     start.setAttribute('aria-label', view.label);
@@ -1942,6 +2007,13 @@ export function mountPanel(
     paintVocalsRow();
     paintRows();
 
+    tempoRow.hidden = handlers.onTempo === undefined || view.tempo === undefined;
+    if (view.tempo !== undefined) {
+      tempo = view.tempo;
+      bpm = view.songBpm;
+      paintTempo();
+    }
+
     semitones = view.semitones;
     if (root.activeElement !== keyDown && root.activeElement !== keyUp) {
       paintKey(semitones);
@@ -1987,6 +2059,7 @@ export function mountPanel(
   errorBox.hidden = true;
   badge.hidden = true;
   stop.hidden = true;
+  top.hidden = variant === 'popup';
   paintVocalsRow();
   paintRows();
   paintKey(KEY_DEFAULT);

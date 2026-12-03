@@ -232,7 +232,9 @@ export interface Engine {
    * Save the backing as a WAV in the key it is currently in: the singing-room
    * case, where the file has to leave the browser.
    */
-  exportBacking(): Promise<void>;
+  exportBacking(speed?: number): Promise<void>;
+  /** Save each stem as its own WAV, in the current key and at `speed`. */
+  exportStems(speed?: number): Promise<void>;
   /**
    * A copy of the separated vocal, mono at `sampleRate`, once every block of
    * it is in; null before then. The studio's lyrics are timed from it.
@@ -1895,17 +1897,19 @@ async function startEngineWithContext(options: EngineOptions, context: AudioCont
     channels: { readonly left: Float32Array; readonly right: Float32Array },
     rate: number,
     shift: number,
+    speed = 1,
   ): Promise<{ readonly left: Float32Array; readonly right: Float32Array }> {
-    if (shift === 0) {
+    if (shift === 0 && speed === 1) {
       return channels;
     }
-    const frames = channels.left.length;
+    // Faster playback is a shorter file: the stretch reads `speed` input frames per output frame.
+    const frames = Math.ceil(channels.left.length / speed);
     const offline = new OfflineAudioContext(2, frames, rate);
     SignalsmithStretch.moduleUrl = options.pitchWorkletUrl;
     const shifter = await SignalsmithStretch(offline as unknown as AudioContext);
     shifter.connect(offline.destination);
     await shifter.addBuffers([channels.left, channels.right]);
-    await shifter.schedule({ active: true, semitones: shift, input: 0, rate: 1 });
+    await shifter.schedule({ active: true, semitones: shift, input: 0, rate: speed });
     await shifter.start(0);
     const rendered = await offline.startRendering();
     return {
@@ -1914,45 +1918,77 @@ async function startEngineWithContext(options: EngineOptions, context: AudioCont
     };
   }
 
-  const exportBacking = async (): Promise<void> => {
+  /** The saved stems of this song, or null after telling the page why not. */
+  const readSaved = async () => {
+    // The same store the session reads, so the file is made from the audio
+    // this session is actually playing rather than from a second copy.
+    const store = options.cache ?? stemCache();
+    const entry = await store.findEntry({
+      videoId: options.stream.videoId,
+      modelVersion: SEPARATION_MODEL_VERSION,
+      formatVersion: CACHE_FORMAT_VERSION,
+      sampleRate: context.sampleRate,
+    });
+    if (entry === null) {
+      options.onExport?.({ ok: false, reason: 'Nothing is saved for this song yet.' });
+      return null;
+    }
+    const cached = await store.readCachedStems(entry.key);
+    if (cached === null) {
+      options.onExport?.({ ok: false, reason: 'The saved audio could not be read.' });
+      return null;
+    }
+    const stems: StemChannels = cached.stems;
+    return { title: entry.title, stems, sampleRate: cached.sampleRate };
+  };
+
+  const saveWav = (channels: { readonly left: Float32Array; readonly right: Float32Array }, rate: number, filename: string): void => {
+    const url = URL.createObjectURL(encodeWavStereo(channels, rate));
+    options.download(url, filename);
+    // Whoever saves the file starts the download from this URL, then never
+    // needs it again; holding it for a minute covers a slow start without
+    // keeping a whole song in memory for the rest of the session.
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 60_000);
+  };
+
+  const exportFailed = (cause: unknown): void => {
+    options.onExport?.({
+      ok: false,
+      reason: cause instanceof Error ? cause.message : 'The file could not be made.',
+    });
+  };
+
+  const exportBacking = async (speed = 1): Promise<void> => {
     try {
-      // The same store the session reads, so the file is made from the audio
-      // this session is actually playing rather than from a second copy.
-      const store = options.cache ?? stemCache();
-      const entry = await store.findEntry({
-        videoId: options.stream.videoId,
-        modelVersion: SEPARATION_MODEL_VERSION,
-        formatVersion: CACHE_FORMAT_VERSION,
-        sampleRate: context.sampleRate,
-      });
-      if (entry === null) {
-        options.onExport?.({ ok: false, reason: 'Nothing is saved for this song yet.' });
+      const saved = await readSaved();
+      if (saved === null) {
         return;
       }
-      const cached = await store.readCachedStems(entry.key);
-      if (cached === null) {
-        options.onExport?.({ ok: false, reason: 'The saved audio could not be read.' });
-        return;
-      }
-      const stems: StemChannels = cached.stems;
-      const backing = mixBacking(stems, mix, mode === 'original');
-      const shifted = await shiftOffline(backing, cached.sampleRate, semitones);
-      const blob = encodeWavStereo(shifted, cached.sampleRate);
-      const url = URL.createObjectURL(blob);
-      const filename = downloadName(entry.title, semitones);
-      options.download(url, filename);
-      // Whoever saves the file starts the download from this URL, then never
-      // needs it again; holding it for a minute covers a slow start without
-      // keeping a whole song in memory for the rest of the session.
-      setTimeout(() => {
-        URL.revokeObjectURL(url);
-      }, 60_000);
+      const backing = mixBacking(saved.stems, mix, mode === 'original');
+      const filename = downloadName(saved.title, semitones, { speed });
+      saveWav(await shiftOffline(backing, saved.sampleRate, semitones, speed), saved.sampleRate, filename);
       options.onExport?.({ ok: true, reason: filename });
     } catch (cause) {
-      options.onExport?.({
-        ok: false,
-        reason: cause instanceof Error ? cause.message : 'The file could not be made.',
-      });
+      exportFailed(cause);
+    }
+  };
+
+  const exportStems = async (speed = 1): Promise<void> => {
+    try {
+      const saved = await readSaved();
+      if (saved === null) {
+        return;
+      }
+      // One at a time: each rendered stem is a whole song held in memory.
+      for (const stem of STEMS) {
+        const filename = downloadName(saved.title, semitones, { speed, stem });
+        saveWav(await shiftOffline(saved.stems[stem], saved.sampleRate, semitones, speed), saved.sampleRate, filename);
+      }
+      options.onExport?.({ ok: true, reason: `${String(STEMS.length)} stems` });
+    } catch (cause) {
+      exportFailed(cause);
     }
   };
 
@@ -1960,6 +1996,7 @@ async function startEngineWithContext(options: EngineOptions, context: AudioCont
     sampleRate: context.sampleRate,
     status: report,
     exportBacking,
+    exportStems,
 
     vocals() {
       return vocalsMono !== null && sampleCount > 0 && stemEnd >= sampleCount

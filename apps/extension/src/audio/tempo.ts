@@ -25,6 +25,10 @@ export const TEMPO_MIN_RATE = 0.25;
 /** The fastest: 2×, where common players top out. */
 export const TEMPO_MAX_RATE = 2;
 
+/** The range the studio's tempo control offers: slow enough to learn, fast enough to drill. */
+export const TEMPO_STUDIO_MIN = 0.5;
+export const TEMPO_STUDIO_MAX = 1.5;
+
 /** Whether the stems can read at this rate and stay in step with the video. */
 export function canFollowTempo(rate: unknown): rate is number {
   return (
