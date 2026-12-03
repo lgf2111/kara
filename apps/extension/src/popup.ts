@@ -65,6 +65,20 @@ const DEBUG_TICK_MS = 2000;
 /** The one site link in the popup, and the reason `chrome.tabs.create` exists. */
 export const STUDIO_URL = 'https://kara.leeguanfeng.com/';
 
+/** Feedback is a GitHub issue, with the redacted debug report already in it. */
+const FEEDBACK_URL = 'https://github.com/lgf2111/kara/issues/new';
+/** GitHub refuses very long addresses; a report is a few kB, this leaves room. */
+const FEEDBACK_REPORT_LIMIT = 6000;
+
+export function feedbackUrl(report: string): string {
+  const body =
+    'What happened, and what did you expect?\n\n\n' +
+    '<details><summary>Debug report (no audio, no video address)</summary>\n\n```\n' +
+    report.slice(0, FEEDBACK_REPORT_LIMIT) +
+    '\n```\n</details>\n';
+  return `${FEEDBACK_URL}?${new URLSearchParams({ title: 'Feedback: ', body }).toString()}`;
+}
+
 export interface PopupUiState {
   /** Checking is the short window before the tab and the settings are read. */
   readonly phase: 'checking' | 'ready';
@@ -102,6 +116,8 @@ export interface PopupController {
   setOriginalTrack(on: boolean): void;
   clearCache(): void;
   copyReport(): void;
+  /** Opens a new feedback issue with the debug report filled in. */
+  sendFeedback(): void;
   openStudio(): void;
   /** The page that says how the audio gets in. */
   openAudioSource(): void;
@@ -298,8 +314,8 @@ export function createPopupController(): PopupController {
    * Copies the report, redacted by `debug-report.ts`: an origin and no page
    * address beyond it, no video id, and nothing that is or was audio.
    */
-  function copyReport(): void {
-    const text = debugReportText(
+  function reportText(): string {
+    return debugReportText(
       {
         atMs: Date.now(),
         url,
@@ -309,6 +325,10 @@ export function createPopupController(): PopupController {
       },
       navigator.userAgent,
     );
+  }
+
+  function copyReport(): void {
+    const text = reportText();
     copyNote = 'Copied.';
     debugText = null;
     emit();
@@ -502,6 +522,9 @@ export function createPopupController(): PopupController {
     setOriginalTrack,
     clearCache: clearStemCacheNow,
     copyReport,
+    sendFeedback() {
+      void chrome.tabs.create({ url: feedbackUrl(reportText()) });
+    },
     openStudio() {
       // A tab rather than this popup: separating a song takes minutes, and a
       // popup that closes the moment focus moves is the wrong place to do it.
@@ -509,7 +532,7 @@ export function createPopupController(): PopupController {
     },
     openAudioSource() {
       void chrome.tabs.create({
-        url: chrome.runtime.getURL('onboarding.html'),
+        url: chrome.runtime.getURL('onboarding.html#sources'),
       });
     },
     showOnSite() {

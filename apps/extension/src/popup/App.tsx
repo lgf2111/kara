@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronRight, Monitor, TriangleAlert } from "lucide-react";
+import {
+  AudioLines,
+  ChevronRight,
+  ExternalLink,
+  MessageSquare,
+  Monitor,
+  TriangleAlert,
+} from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@kara/ui/react/alert";
 import { Badge } from "@kara/ui/react/badge";
@@ -80,13 +87,12 @@ function stateBadge(view: PopupView) {
   );
 }
 
-function StudioRow({
-  controller,
-  promoted = false,
-}: {
-  controller: PopupController;
-  promoted?: boolean;
-}) {
+/** The stable edition has nothing to control there: song facts and troubleshooting. */
+const ADVANCED_LABEL = STABLE ? "Show details and diagnostics" : "Show advanced controls";
+
+const LINK_BUTTON = "h-10 min-w-0 flex-1 gap-1.5 px-2 text-[12px]";
+
+function StudioRow({ controller }: { controller: PopupController }) {
   // On a page that is not a video, Studio is the offer, and that page may well
   // be a streaming service, so the note sits under it there. The quieter
   // settings row on a video page has no room for it: the popup must stay
@@ -99,11 +105,7 @@ function StudioRow({
           event.preventDefault();
           controller.openStudio();
         }}
-        className={
-          promoted
-            ? "flex h-12 items-center gap-2 rounded-lg bg-accent px-3 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/55"
-            : "flex h-12 items-center gap-2 text-[12.5px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/55"
-        }
+        className="flex h-12 items-center gap-2 rounded-lg bg-accent px-3 text-[13px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/55"
       >
         <span className="flex-1">Open Kara Studio</span>
         <ChevronRight
@@ -111,11 +113,9 @@ function StudioRow({
           className="size-4 text-muted-foreground"
         />
       </a>
-      {promoted ? (
-        <p className="px-3 pt-2 pb-1 text-[11.5px] leading-4 text-muted-foreground">
-          {OTHER_PLATFORMS_NOTE}
-        </p>
-      ) : null}
+      <p className="px-3 pt-2 pb-1 text-[11.5px] leading-4 text-muted-foreground">
+        {OTHER_PLATFORMS_NOTE}
+      </p>
     </div>
   );
 }
@@ -647,7 +647,7 @@ export function App({ controller }: { controller: PopupController }) {
         </>
       ) : null}
 
-      {notVideo ? <StudioRow controller={controller} promoted /> : null}
+      {notVideo ? <StudioRow controller={controller} /> : null}
 
       {view === null ? null : (
         <>
@@ -669,11 +669,11 @@ export function App({ controller }: { controller: PopupController }) {
                     htmlFor="show-advanced"
                     className="text-[12.5px] font-medium"
                   >
-                    Show advanced controls
+                    {ADVANCED_LABEL}
                   </Label>
                   <Switch
                     id="show-advanced"
-                    aria-label="Show advanced controls"
+                    aria-label={ADVANCED_LABEL}
                     checked={state.showAdvanced}
                     onCheckedChange={(checked) => {
                       controller.setShowAdvanced(checked);
@@ -683,23 +683,44 @@ export function App({ controller }: { controller: PopupController }) {
               </>
             )}
             <CacheRow state={state} controller={controller} />
-            {/* Two links to one row: the error state is near the 600 px Chrome allows. */}
-            <div className="grid grid-cols-2 gap-3">
-              <a
-                href="onboarding.html"
-                onClick={(event) => {
-                  event.preventDefault();
+            {/* One row of plain buttons: the error state is near the 600 px Chrome allows. */}
+            <div className="flex gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                className={LINK_BUTTON}
+                onClick={() => {
                   controller.openAudioSource();
                 }}
-                className="flex h-12 items-center gap-2 text-[12.5px] font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/55"
               >
-                <span className="flex-1">Audio source</span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-4 text-muted-foreground"
-                />
-              </a>
-              {notVideo ? null : <StudioRow controller={controller} />}
+                <AudioLines aria-hidden="true" />
+                Audio source
+              </Button>
+              {notVideo ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={LINK_BUTTON}
+                  onClick={() => {
+                    controller.openStudio();
+                  }}
+                >
+                  <ExternalLink aria-hidden="true" />
+                  Studio
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                className={LINK_BUTTON}
+                title="Opens a GitHub issue with the debug report filled in"
+                onClick={() => {
+                  controller.sendFeedback();
+                }}
+              >
+                <MessageSquare aria-hidden="true" />
+                Feedback
+              </Button>
             </div>
           </div>
           {state.showAdvanced && view.state !== "error" ? (

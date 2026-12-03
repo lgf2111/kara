@@ -28,6 +28,7 @@ import {
   testHelper,
   type HelperTest,
 } from '../source.ts';
+import { builtInSites } from '../sites.ts';
 import { readSource, writeSource } from '../source-store.ts';
 
 /**
@@ -575,6 +576,92 @@ export function grantOrigin(search: string): string | null {
   }
 }
 
+const STEPS = [
+  'Open any song video there.',
+  'Click the Kara button in the toolbar. Pin it from the puzzle-piece menu so it stays in view.',
+  'Press Start karaoke. The first time takes a moment while Kara separates the song, then the vocals drop out.',
+  'Bring the vocals back a little, or change the key, to suit your voice.',
+  'Press Save audio to keep the karaoke track as a WAV file.',
+] as const;
+
+/** A drawn browser with Kara open, so the steps have something to point at. */
+function Mockup(props: { readonly host: string }) {
+  const dot = 'grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground';
+  return (
+    <div aria-hidden="true" className="overflow-hidden rounded-lg border border-border bg-muted text-xs">
+      <div className="flex items-center gap-2 border-b border-border bg-card px-3 py-2">
+        <span className="h-6 flex-1 truncate rounded-full bg-muted px-3 leading-6 text-muted-foreground">
+          {props.host}/watch?v=…
+        </span>
+        <span className={dot}>2</span>
+        <img src="icons/icon32.png" alt="" className="size-6 rounded ring-2 ring-primary" />
+      </div>
+      <div className="relative flex min-h-56 gap-3 p-3">
+        <div className="flex flex-1 flex-col gap-2">
+          <div className="relative grid aspect-video place-items-center rounded-md bg-foreground/80">
+            <span className="size-0 border-y-[10px] border-l-[16px] border-y-transparent border-l-background" />
+            <span className={`${dot} absolute top-2 left-2`}>1</span>
+          </div>
+          <div className="h-3 w-3/4 rounded bg-foreground/15" />
+          <div className="h-3 w-1/2 rounded bg-foreground/10" />
+        </div>
+        <div className="flex w-40 shrink-0 flex-col gap-2 rounded-md border border-border bg-card p-2 shadow-lg">
+          <span className="font-semibold">Kara</span>
+          <span className="flex items-center gap-1">
+            <span className="flex-1 rounded-md bg-primary py-1.5 text-center font-medium text-primary-foreground">Start karaoke</span>
+            <span className={dot}>3</span>
+          </span>
+          <span className="flex items-center gap-1">
+            Vocals
+            <span className="h-1.5 flex-1 rounded-full bg-muted">
+              <span className="block h-full w-1/5 rounded-full bg-primary" />
+            </span>
+            <span className={dot}>4</span>
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="flex-1 rounded-md border border-border py-1 text-center">− Key 0 +</span>
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="flex-1 rounded-md border border-border py-1 text-center">Save audio</span>
+            <span className={dot}>5</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The GitHub edition already reads one site: say so, and show how to use it. */
+function Ready(props: { readonly origin: string }) {
+  const host = new URL(props.origin).host.replace(/^www\./u, '');
+  return (
+    <>
+      <section className={CARD} aria-label="Ready">
+        <h2 className="m-0 text-xl font-semibold">You&apos;re good to go</h2>
+        <p className="m-0 text-muted-foreground">
+          This copy of Kara already works on {host}. Nothing to set up.
+        </p>
+        <div>
+          <Button size="lg" className="min-h-11" render={<a href={props.origin} target="_blank" rel="noreferrer" />}>
+            Try any song on {host} now
+          </Button>
+        </div>
+      </section>
+      <section className={CARD} aria-labelledby="how-to">
+        <h2 id="how-to" className="m-0 text-lg font-semibold">
+          How it works
+        </h2>
+        <Mockup host={host} />
+        <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-sm">
+          {STEPS.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </section>
+    </>
+  );
+}
+
 export function App() {
   const grant = grantOrigin(location.search);
   return grant === null ? <Setup /> : <Grant origin={grant} />;
@@ -634,12 +721,9 @@ function Setup() {
     );
   }
 
-  return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="m-0 text-2xl font-bold tracking-tight">How should Kara get the audio?</h1>
-        <ThemeToggle />
-      </header>
+  const builtIn = builtInSites()[0];
+  const sources = (
+    <>
       <p className="m-0 text-muted-foreground">
         Kara takes the vocal out of audio you provide. Choose how it gets that audio. You can
         change this any time from the Kara button in the toolbar, under Audio source.
@@ -696,6 +780,30 @@ function Setup() {
           Kara remembers which file went with which page.
         </AlertDescription>
       </Alert>
+    </>
+  );
+
+  return (
+    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-8">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="m-0 text-2xl font-bold tracking-tight">
+          {builtIn === undefined ? 'How should Kara get the audio?' : 'Welcome to Kara'}
+        </h1>
+        <ThemeToggle />
+      </header>
+      {builtIn === undefined ? (
+        sources
+      ) : (
+        <>
+          <Ready origin={builtIn} />
+          <details open={location.hash === '#sources'}>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-muted-foreground">
+              Other sites and audio sources (optional)
+            </summary>
+            <div className="mt-4 flex flex-col gap-6">{sources}</div>
+          </details>
+        </>
+      )}
     </main>
   );
 }

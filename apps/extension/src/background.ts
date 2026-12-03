@@ -20,8 +20,7 @@ import { readSettings, watchSettings } from './settings-store.ts';
 import { pageKey } from './content/page.ts';
 import { accessPattern, audioUrl, healthUrl, HELPER_PROBLEM, NEEDS_ACCESS, NO_AUDIO, stemsUrl } from './source.ts';
 import { readPageMemory, readSource } from './source-store.ts';
-import { finishSite, setSite, siteOrigin, SITES_KEY, syncPanelScript } from './sites.ts';
-import { SITE_RULE } from './manifest.ts';
+import { builtInSites, finishSite, setSite, SITES_KEY, syncPanelScript } from './sites.ts';
 import { readRules, syncRules } from './rules.ts';
 
 /**
@@ -471,7 +470,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     void asked(body.tabId ?? sender.tab?.id ?? null, body.source);
   }
   if (body.type === 'request-settings') {
-    chrome.tabs.create({ url: chrome.runtime.getURL('onboarding.html') }).catch(() => undefined);
+    chrome.tabs.create({ url: chrome.runtime.getURL('onboarding.html#sources') }).catch(() => undefined);
   }
   if (body.type === 'request-grant') {
     // A content script cannot ask for a permission, and the request needs a
@@ -603,13 +602,10 @@ chrome.runtime.onInstalled.addListener((details) => {
   readRules().then(syncRules).catch(() => undefined);
   if (details.reason === 'install') {
     // The GitHub edition's built-in rule is already granted its pages; listing them puts the panel there.
-    const rule = chrome.runtime.getManifest().content_scripts?.find((script) => script.js?.includes(SITE_RULE));
-    for (const match of rule?.matches ?? []) {
-      const origin = siteOrigin(match.replace(/\*$/u, ''));
-      if (origin !== null) {
-        setSite(origin, true).catch(() => undefined);
-      }
-    }
+    // One after another: each write reads the list the last one left.
+    builtInSites()
+      .reduce((done, origin) => done.then(() => setSite(origin, true)), Promise.resolve())
+      .catch(() => undefined);
   }
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('onboarding.html') }).catch(() => undefined);

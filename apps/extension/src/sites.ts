@@ -9,6 +9,8 @@
  * host the audio comes from, where no panel belongs.
  */
 
+import { SITE_RULE } from './manifest.ts';
+
 export const SITES_KEY = 'kara.sites';
 const SCRIPT_ID = 'kara-panel';
 
@@ -23,6 +25,12 @@ export function siteOrigin(url: string | undefined): string | null {
 }
 
 export const sitePattern = (origin: string): string => `${origin}/*`;
+
+/** The origins the GitHub edition's built-in rule runs on; none in the Web Store edition. */
+export function builtInSites(): string[] {
+  const rule = chrome.runtime.getManifest().content_scripts?.find((script) => script.js?.includes(SITE_RULE));
+  return (rule?.matches ?? []).flatMap((match) => siteOrigin(match.replace(/\*$/u, '')) ?? []);
+}
 
 export async function readSites(): Promise<string[]> {
   const value: unknown = (await chrome.storage.local.get(SITES_KEY))[SITES_KEY];

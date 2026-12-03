@@ -829,7 +829,7 @@ export function mountPanel(
   const keyGroup = div(
     // The 1 px edge is an inset outline, drawn over the two 36 px buttons, so
     // nothing here needs an overflow clip to keep the buttons inside it.
-    'key-group inline-flex h-9 shrink-0 items-center rounded-lg bg-background outline outline-1 -outline-offset-1 outline-border',
+    'key-group inline-flex h-9 min-w-0 flex-1 items-center rounded-lg bg-background outline outline-1 -outline-offset-1 outline-border',
   );
   const keyDown = button(
     '\u2212',
@@ -838,7 +838,7 @@ export function mountPanel(
   keyDown.setAttribute('aria-label', 'Lower the key by one semitone');
   keyDown.title = 'Lower the key one semitone';
   const keyValue = span(
-    'inline-flex h-9 min-w-[74px] items-center justify-center px-1.5 text-[12.5px] font-medium tabular-nums text-foreground',
+    'inline-flex h-9 min-w-[74px] flex-1 items-center justify-center px-1.5 text-[12.5px] font-medium tabular-nums text-foreground',
     'Original key',
   );
   keyValue.setAttribute('role', 'status');
@@ -853,7 +853,7 @@ export function mountPanel(
 
   const keyOriginal = button(
     'Original',
-    join(buttonVariants({ variant: 'ghost', size: 'sm' }), overlay ? '' : 'ml-auto'),
+    buttonVariants({ variant: 'ghost', size: 'sm' }),
   );
   keyOriginal.title = 'Back to the original key';
   keyRow.append(keyGroup, keyOriginal);
@@ -1435,7 +1435,8 @@ export function mountPanel(
     return { box: betaGroup, update };
   })();
 
-  const advanced = disclosure('advanced', 'Advanced', null);
+  // The stable drawer holds facts about the song, not controls, so it says so.
+  const advanced = disclosure('advanced', STABLE ? 'Song details' : 'Advanced', null);
   advanced.box.className = join(
     advanced.box.className,
     'rounded-lg border border-border bg-background p-2',
@@ -1600,12 +1601,17 @@ export function mountPanel(
       pen.clearRect(0, 0, width, height);
       const count = Math.max(1, bars?.length ?? 1);
       const step = width / count;
+      // One colour, the theme's own: lilac in Daylight, soft white in Graphite.
+      // A quiet bar is faint and a loud one solid, so the level reads without a rainbow.
+      pen.fillStyle = getComputedStyle(scope).getPropertyValue('--primary').trim();
       bars?.forEach((level, index) => {
         const bar = Math.max(ratio, level * (height - 4 * ratio));
-        // Red at the bass through to violet at the treble.
-        pen.fillStyle = `hsl(${String(Math.round((index / count) * 280))} 90% 55%)`;
-        pen.fillRect(index * step + ratio / 2, height - 2 * ratio - bar, step - ratio, bar);
+        pen.globalAlpha = 0.25 + 0.6 * Math.min(1, level);
+        pen.beginPath();
+        pen.roundRect(index * step + ratio, height - 2 * ratio - bar, Math.max(ratio, step - 2 * ratio), bar, ratio);
+        pen.fill();
       });
+      pen.globalAlpha = 1;
     }
     requestAnimationFrame(() => void drawScope());
   };
