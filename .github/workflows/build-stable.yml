@@ -4,8 +4,12 @@ name: build-stable
 # (release.yml) and the rolling one (publish-stable.yml) both call it, so the
 # zip is made the same way whichever path asked for it.
 #
-# This workflow holds no secret and cannot publish. It leaves kara-stable.zip
-# as a run artifact, and the caller decides where that goes.
+# Two zips of the same stable edition: kara-stable.zip is the GitHub one, with
+# the YouTube rule inside; kara-store.zip leaves it out and is the one uploaded
+# to the Chrome Web Store by hand.
+#
+# This workflow holds no secret and cannot publish. It leaves both zips as a
+# run artifact, and the caller decides where they go.
 
 on:
   workflow_call:
@@ -33,25 +37,31 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Fetch the separation weights
         run: node scripts/spike/models.mjs fetch htdemucs-web
-      - name: Build the stable edition
-        run: pnpm --filter @kara/extension build:stable
-      - name: Package with the manifest at the root
+      - name: Build and package both editions, manifest at the root
         run: |
-          cd apps/extension/dist
-          # The debug page is for development; it does not belong in a package.
-          rm -rf test
-          cp "$GITHUB_WORKSPACE/docs/install.txt" INSTALL.txt
-          # The weights are redistributed, so their licences travel with them.
-          cp "$GITHUB_WORKSPACE/NOTICE" "$GITHUB_WORKSPACE/LICENSE" .
-          zip -qr "$GITHUB_WORKSPACE/kara-stable.zip" .
+          for edition in stable store; do
+            pnpm --filter @kara/extension "build:$edition"
+            (
+              cd apps/extension/dist
+              # The debug page is for development; it does not belong in a package.
+              rm -rf test
+              cp "$GITHUB_WORKSPACE/docs/install.txt" INSTALL.txt
+              # The weights are redistributed, so their licences travel with them.
+              cp "$GITHUB_WORKSPACE/NOTICE" "$GITHUB_WORKSPACE/LICENSE" .
+              zip -qr "$GITHUB_WORKSPACE/kara-$edition.zip" .
+            )
+          done
       - name: Check what was packaged
         run: |
-          unzip -l kara-stable.zip | head -20
-          test -f apps/extension/dist/manifest.json
+          unzip -l kara-stable.zip | grep -q site-rule.js
+          ! unzip -l kara-store.zip | grep -q site-rule.js
+          unzip -l kara-store.zip | grep -q manifest.json
       - uses: actions/upload-artifact@v4
         with:
           name: kara-stable
-          path: kara-stable.zip
+          path: |
+            kara-stable.zip
+            kara-store.zip
           if-no-files-found: error
           retention-days: 1
           # The weights inside are already compressed; zipping the zip again

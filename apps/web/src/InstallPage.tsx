@@ -140,8 +140,9 @@ export function InstallPage() {
               <h3 className="font-semibold text-foreground">Choose an audio source</h3>
               <p className="mt-1 text-muted-foreground">
                 Kara opens its Audio source page once it is installed, and the popup&rsquo;s Audio
-                source row opens it again. Kara knows no site by itself: a local helper or a rule
-                gives it the audio, or you choose a file each time.{' '}
+                source row opens it again. The GitHub download already works on YouTube. The Chrome
+                Web Store edition knows no site by itself: a local helper or a rule gives it the
+                audio, or you choose a file each time.{' '}
                 <a
                   href="/youtube/"
                   className="font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"

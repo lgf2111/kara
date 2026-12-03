@@ -63,6 +63,25 @@ describe('buildManifest', () => {
     expect(stable.permissions).toEqual(buildManifest().permissions);
   });
 
+  it('runs a built-in site rule and grants its audio host only when the build names one', () => {
+    const github = buildManifest({
+      stable: true,
+      siteRule: { matches: ['https://video.example/*'], hosts: ['https://*.media.example/*'] },
+    });
+
+    expect(github.host_permissions).toEqual(['https://video.example/*', 'https://*.media.example/*']);
+    expect(github.content_scripts).toEqual([
+      {
+        matches: ['https://video.example/*'],
+        js: ['site-rule.js'],
+        run_at: 'document_start',
+        all_frames: false,
+        world: 'MAIN',
+      },
+    ]);
+    expect(buildManifest({ stable: true }).content_scripts).toEqual([]);
+  });
+
   it('points both icon sets at files that exist', () => {
     const manifest = buildManifest();
     const icons = new URL('../public/', import.meta.url);

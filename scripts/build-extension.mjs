@@ -7,6 +7,7 @@
 //   node scripts/build-extension.mjs             # bundle, weights if present
 //   node scripts/build-extension.mjs --weights   # fail unless the weights are there
 //   node scripts/build-extension.mjs --localhost # also match http://localhost/*
+//   node scripts/build-extension.mjs --github    # ship the YouTube rule (GitHub edition)
 //
 // The bundling is four vite builds rather than one, because an extension's
 // pieces are not all the same kind of file: apps/extension/vite.config.ts says
@@ -80,8 +81,10 @@ const requireWeights = args.includes('--weights');
 const localhost = args.includes('--localhost');
 // The edition that is handed to other people: no Duet helper, no Practice.
 const stable = args.includes('--stable');
+// The GitHub edition: the YouTube rule ships inside. The Web Store one leaves it out.
+const youtube = args.includes('--github');
 for (const arg of args) {
-  if (arg !== '--weights' && arg !== '--localhost' && arg !== '--stable') {
+  if (!['--weights', '--localhost', '--stable', '--github'].includes(arg)) {
     fail(`unknown option ${arg}`);
   }
 }
@@ -102,6 +105,13 @@ for (const target of TARGETS) {
       KARA_EXT_TARGET: target,
       KARA_EXT_LOCALHOST: localhost ? '1' : '0',
       KARA_EXT_EDITION: stable ? 'stable' : 'full',
+      KARA_EXT_SITE_RULE: youtube
+        ? JSON.stringify({
+            matches: ['https://www.youtube.com/*'],
+            hosts: ['https://*.googlevideo.com/*'],
+            file: join(repoRoot, 'apps/web/src/youtube/kara-rule.js'),
+          })
+        : '',
     },
   });
   if (result.status !== 0) {
@@ -179,5 +189,6 @@ if (existsSync(weights)) {
 console.log(
   `build-extension: ${String(filesUnder(dist).length)} files in apps/extension/dist` +
     `${localhost ? ', with the localhost test page' : ''}` +
-    `${stable ? ', stable edition (no duet, no practice)' : ''}`,
+    `${stable ? ', stable edition (no duet, no practice)' : ''}` +
+    `${youtube ? ', with the YouTube rule' : ''}`,
 );

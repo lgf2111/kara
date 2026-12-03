@@ -243,14 +243,14 @@ describe('tagged release', () => {
     expect(doc.on.workflow_dispatch.inputs.tag.required).toBe(true);
   });
 
-  it('attaches kara-stable.zip to the tag in this repository', () => {
+  it('attaches both zips to the tag in this repository', () => {
     const publish = step(doc.jobs.publish, 'softprops/action-gh-release').with;
 
     expect(doc.jobs.build.uses).toBe('./.github/workflows/build-stable.yml');
     expect(publish.repository).toBeUndefined();
     expect(publish.token).toBeUndefined();
     expect(publish.tag_name).toBe('${{ inputs.tag || github.ref_name }}');
-    expect(publish.files).toBe('kara-stable.zip');
+    expect(publish.files).toBe('kara-stable.zip\nkara-store.zip');
   });
 
   it('writes only the release, from a job that checks nothing out, with no secret', () => {
@@ -276,12 +276,13 @@ describe('shared stable build', () => {
   });
 
   it('builds the stable edition and packs the zip the way the guide describes', () => {
-    expect(steps).toContain('pnpm --filter @kara/extension build:stable');
+    expect(steps).toContain('build:$edition');
+    expect(steps).toContain('for edition in stable store');
     expect(steps).toContain('rm -rf test');
     expect(steps).toContain('INSTALL.txt');
     expect(steps).toContain('NOTICE');
     expect(steps).toContain('LICENSE');
-    expect(steps).toContain('kara-stable.zip');
+    expect(steps).toContain('kara-$edition.zip');
     expect(step(doc.jobs.build, 'actions/upload-artifact').with.name).toBe('kara-stable');
   });
 });

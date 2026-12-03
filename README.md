@@ -62,18 +62,21 @@ The opt-in duet helper is separate and needs Python 3.12; see
 
 ## Install the extension
 
-The extension is not on a store. Every tagged release is a zip built by CI with
-the separation weights inside it:
+There are two editions of the same karaoke extension (no Duet helper, no microphone practice
+scoring). Each tagged release attaches both zips, built by CI with the separation weights inside.
 
-1. Download `kara-stable.zip` from [Releases](https://github.com/lgf2111/kara/releases/latest).
-2. Unzip it somewhere permanent — Chrome loads the extension from that folder.
-3. `chrome://extensions` → Developer mode → **Load unpacked** → that folder.
+- **GitHub, with YouTube built in.** Download `kara-stable.zip` from
+  [Releases](https://github.com/lgf2111/kara/releases/latest), unzip it somewhere permanent, then
+  `chrome://extensions` → Developer mode → **Load unpacked** → that folder. YouTube works straight
+  away: the rule from the website's YouTube guide ships inside, and YouTube is granted at install.
+  Built by `pnpm --filter @kara/extension build:stable`.
+- **Chrome Web Store, without YouTube.** `kara-store.zip` is the store upload. It knows no site by
+  itself; its users add the YouTube rule from the website's `/youtube/` page.
+  Built by `pnpm --filter @kara/extension build:store`.
 
-The release build is the **stable edition**: karaoke only, no Duet helper and no
-microphone practice scoring. Its only loopback permission is the optional one for
-the audio helper, asked for when you press Test. The duet features are still in
-the source and are built by `pnpm --filter @kara/extension build:unpacked`
-(the full edition), which is not released.
+The GitHub edition is the one exception to rule 1 above: it ships a source rule rather than
+waiting for one you write. The duet features are still in the source and are built by
+`pnpm --filter @kara/extension build:unpacked` (the full edition), which is not released.
 
 ## Commands
 

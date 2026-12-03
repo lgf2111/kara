@@ -47,11 +47,15 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
-          files: kara-stable.zip
+          files: |
+            kara-stable.zip
+            kara-store.zip
           name: ${{ steps.release.outputs.name }}
           body: |
-            Sing along to a video with the vocal removed and the key changed. The
-            extension's Audio source page sets up where the audio comes from. Download `kara-stable.zip` below.
+            Sing along to a video with the vocal removed and the key changed.
+            Download `kara-stable.zip` below: it works on YouTube as soon as it is
+            installed. (`kara-store.zip` is the Chrome Web Store upload, without
+            the YouTube rule; you do not need it.)
 
             **Install:** unzip it somewhere permanent, open `chrome://extensions`,
             turn on Developer mode, press "Load unpacked", and choose the folder

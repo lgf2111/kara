@@ -20,7 +20,8 @@ import { readSettings, watchSettings } from './settings-store.ts';
 import { pageKey } from './content/page.ts';
 import { accessPattern, audioUrl, healthUrl, HELPER_PROBLEM, NEEDS_ACCESS, NO_AUDIO, stemsUrl } from './source.ts';
 import { readPageMemory, readSource } from './source-store.ts';
-import { finishSite, SITES_KEY, syncPanelScript } from './sites.ts';
+import { finishSite, setSite, siteOrigin, SITES_KEY, syncPanelScript } from './sites.ts';
+import { SITE_RULE } from './manifest.ts';
 import { readRules, syncRules } from './rules.ts';
 
 /**
@@ -600,6 +601,16 @@ chrome.runtime.onInstalled.addListener((details) => {
   syncPanelScript().catch(() => undefined);
   // An update or reload can leave the person's rules unregistered; put them back.
   readRules().then(syncRules).catch(() => undefined);
+  if (details.reason === 'install') {
+    // The GitHub edition's built-in rule is already granted its pages; listing them puts the panel there.
+    const rule = chrome.runtime.getManifest().content_scripts?.find((script) => script.js?.includes(SITE_RULE));
+    for (const match of rule?.matches ?? []) {
+      const origin = siteOrigin(match.replace(/\*$/u, ''));
+      if (origin !== null) {
+        setSite(origin, true).catch(() => undefined);
+      }
+    }
+  }
   if (details.reason === 'install') {
     chrome.tabs.create({ url: chrome.runtime.getURL('onboarding.html') }).catch(() => undefined);
   }

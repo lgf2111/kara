@@ -3,8 +3,9 @@
  * audio is.
  *
  * A rule is a name, the pages it is for (Chrome match patterns), and code the
- * person typed or chose from a file of their own. Kara ships no rules and
- * fetches none: the code is the person's, kept in `chrome.storage.local`, and
+ * person typed or chose from a file of their own. Kara fetches no rules (the
+ * GitHub edition's built-in one is `SITE_RULE` in `manifest.ts`, not here): the
+ * code is the person's, kept in `chrome.storage.local`, and
  * run through `chrome.userScripts` in the page itself, only on matching pages.
  * It finds the audio address however it likes and calls
  * `kara.report({ url, mimeType?, contentLength?, title? })`; the panel's

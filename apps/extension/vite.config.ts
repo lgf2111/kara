@@ -1,4 +1,4 @@
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
@@ -9,7 +9,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 import { themeInit } from '../../packages/ui/src/theme-init-plugin.ts';
 import { panelShadowCss } from './shadow-css.ts';
-import { buildManifest } from './src/manifest.ts';
+import { buildManifest, SITE_RULE } from './src/manifest.ts';
+import { ruleScript } from './src/rules.ts';
 
 /**
  * Three builds into one `dist/`, because the pieces of an extension are not all
@@ -137,15 +138,23 @@ function emitManifest(): Plugin {
     name: 'kara-extension-manifest',
     apply: 'build',
     generateBundle() {
+      // Set by `build-extension.mjs --github`: { matches, hosts, file }.
+      const raw = process.env['KARA_EXT_SITE_RULE'];
+      const siteRule = raw === undefined || raw === '' ? undefined : (JSON.parse(raw) as { matches: string[]; hosts: string[]; file: string });
       const manifest = buildManifest({
         localhost: process.env['KARA_EXT_LOCALHOST'] === '1',
         stable: process.env['KARA_EXT_EDITION'] === 'stable',
+        ...(siteRule === undefined ? {} : { siteRule }),
       });
       this.emitFile({
         type: 'asset',
         fileName: 'manifest.json',
         source: `${JSON.stringify(manifest, null, 2)}\n`,
       });
+      if (siteRule !== undefined) {
+        // The same rule the website hands out, wrapped as a pasted one would be.
+        this.emitFile({ type: 'asset', fileName: SITE_RULE, source: ruleScript(readFileSync(siteRule.file, 'utf8')) });
+      }
     },
   };
 }

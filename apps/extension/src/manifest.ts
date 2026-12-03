@@ -26,6 +26,12 @@ export interface ManifestOptions {
    * has to trust for nothing.
    */
   readonly stable?: boolean;
+  /**
+   * The GitHub edition: a site rule ships inside as `site-rule.js`, granted
+   * and running on its pages from install, with the hosts its audio is on.
+   * The build script names the site; the Web Store edition has none.
+   */
+  readonly siteRule?: { readonly matches: readonly string[]; readonly hosts: readonly string[] };
   readonly version?: string;
 }
 
@@ -52,12 +58,15 @@ export interface Manifest {
     readonly js: readonly string[];
     readonly run_at: string;
     readonly all_frames: boolean;
+    readonly world?: 'MAIN';
   }[];
   readonly content_security_policy: { readonly extension_pages: string };
 }
 
 const LOCALHOST = 'http://localhost/*';
 const DUET_HELPER = 'http://127.0.0.1/*';
+/** The built-in rule's file, wrapped by `ruleScript` like a person's own. */
+export const SITE_RULE = 'site-rule.js';
 
 /**
  * Every site, asked for one at a time. Nothing is granted at install: a site
@@ -80,6 +89,7 @@ const ICONS: Readonly<Record<IconSize, string>> = {
 
 export function buildManifest(options: ManifestOptions = {}): Manifest {
   const localhost = options.localhost === true;
+  const rule = options.siteRule;
   return {
     manifest_version: 3,
     name: 'Kara',
@@ -99,6 +109,7 @@ export function buildManifest(options: ManifestOptions = {}): Manifest {
     host_permissions: [
       ...(localhost ? [LOCALHOST] : []),
       ...(options.stable === true ? [] : [DUET_HELPER]),
+      ...(rule === undefined ? [] : [...rule.matches, ...rule.hosts]),
     ],
     icons: ICONS,
     action: {
@@ -109,9 +120,15 @@ export function buildManifest(options: ManifestOptions = {}): Manifest {
     background: { service_worker: 'background.js', type: 'module' },
     // None for real sites: those are registered at run time, for exactly the
     // sites the person allowed. The debug page is the one fixed match.
-    content_scripts: localhost
-      ? [{ matches: [LOCALHOST], js: ['content.js'], run_at: 'document_idle', all_frames: false }]
-      : [],
+    content_scripts: [
+      ...(localhost
+        ? [{ matches: [LOCALHOST], js: ['content.js'], run_at: 'document_idle', all_frames: false }]
+        : []),
+      // The page's own world, like a person's rule: it asks the site as the page.
+      ...(rule === undefined
+        ? []
+        : [{ matches: rule.matches, js: [SITE_RULE], run_at: 'document_start', all_frames: false, world: 'MAIN' as const }]),
+    ],
     content_security_policy: {
       // 'wasm-unsafe-eval' is what lets the ONNX runtime compile its wasm.
       // Everything else is the Manifest V3 default, spelled out.
